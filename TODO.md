@@ -9,6 +9,7 @@ Ideas, not quite a roadmap
 
 ## Bugs
 
+- [ ] It think there is a bug in forming the toc.opml file for the antenna website. Many of the aggregations get skipped when using BonBon's nav arrows from set from the toc.opml file.
 - [ ] Writing a pages.html file doesn't make sense if there is no content. This is appearing all the time now in the antenna website.
 - [x] Built 2026-11-25 (antennaApp DR-0037, uncommitted); checked on a copy of the antenna site: root-relative `href`/`src` in the four `_items.html` files 0 after, stored items unchanged. Original report: root-relative links and images in harvested item bodies are kept as written, so they resolve against the antenna site, not the site the item came from, and break. Found 2026-11-23 on the antenna site (v0.2.0): `columns_items.html` has 94 such links (`/images/bluecore-editor.png`, `/2026/08/02/games-at-the-press-of-a-button-the-rip-o-bot/`), `pacific_items.html` 21 (`/ascc-career-fair`, `/behavioral-health`), `retro_computing_items.html` 12, `writing_items.html` 2. The same holds in `*_items.md` and, if the feed carries the HTML, in `STEM.xml`. Wanted: when rendering an item, resolve a relative `href` or `src` (root-relative, and page-relative) against the item's `link` (or the feed's `xml:base` when it has one), in the HTML and the items Markdown; leave absolute, `mailto:`, `#fragment` and `data:` URLs alone. Decide whether the stored item keeps the original text and only the rendering rewrites it (as the `source:markdown` front matter fix does). Needs a record first, since it changes what readers see for every collection. Reproduce through `harvest` and `generate` with a feed whose item body has `<img src="/images/x.png">` and a link `/a/b`, not by calling the renderer alone.
 
@@ -21,6 +22,7 @@ Ideas, not quite a roadmap
 ## Up Next
 
 - [ ] Write `/.well-known/cmarkfind.json` when the site publishes a cmarkfind index: a small JSON object, `{"index": "/cmarkfind/manifest.json"}`, a same-origin path (or address) of the index's `manifest.json`, beside `toc.opml` and `bonbon.json`. cmarkfind's `indexer discover` reads it and, when it is absent, tries `/cmarkfind/manifest.json` at the site root, so a site that publishes there needs no file. Nothing goes in `toc.opml` (BonBon's author moved site settings out of the head). Needs an antennaApp record when built; cmarkfind DR-0017 (proposed) has the file's rules. Not before cmarkfind's Phase 7 is built.
+- [ ] Write a `search` key in `/.well-known/cmarkfind.json` when a site names a search service (an `http(s)` address or absolute path of an OpenSearch description; it may be another origin), and `urlSearch` through the `bonbon` mapping already there. Defined by cmarkfind DR-0019 (proposed); read by markdownweb DR-0005 (proposed). Needs an antennaApp record when built.
 
 - [ ] Review Dave Winer's RSS Chat, https://github.com/scripting/rss.chat, see what features could be encorporated into AntennaApp to support the RSS oriented chat that Dave has talked about. This would be targeted at an eventual v0.3.x release. It can start as an experimental feature in v0.2.x.
 
