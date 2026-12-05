@@ -23,6 +23,79 @@
 </nav>
 <section id="main-content">
 <h1 id="changes">Changes</h1>
+<h2 id="unreleased">Unreleased</h2>
+<ul>
+<li><code>antenna validate</code>: new check <code>link-fragment</code>
+(warning). A link to <code>#heading</code>, or to
+<code>other.md#heading</code>, is checked against the headings of that
+Markdown file, using markdownweb’s <code>slug</code> package for the
+fragment rule. markdownweb is pinned at a commit after v0.0.5 until its
+next release.</li>
+</ul>
+<h2 id="v0.2.2-2026-11-26">v0.2.2 — 2026-11-26</h2>
+<h3 id="changed-markdownweb-is-v0.0.4">Changed: markdownweb is
+v0.0.4</h3>
+<ul>
+<li><code>github.com/rsdoiel/markdownweb</code> v0.0.3 to v0.0.4.
+antenna’s own previous and next arrows do not use
+<code>toc.Neighbours</code> and are unchanged by it. What v0.0.4 changes
+for antenna: the table-of-contents <code>Finder</code> reads through
+<code>fetch</code> (the program’s User-Agent and settings), and
+<code>toc.Finder.Pages</code> flattens an outline as BonBon does
+(markdownweb DR-0003). <code>toc.Neighbours</code> now follows BonBon’s
+rule (markdownweb DR-0004), which is why the posts’ arrows change
+below.</li>
+</ul>
+<h3
+id="fixed-a-posts-previous-and-next-wrap-at-the-ends-as-bonbons-do-antennaapp-dr-0040">Fixed:
+a post’s previous and next wrap at the ends, as BonBon’s do (antennaApp
+DR-0040)</h3>
+<ul>
+<li>The oldest post’s previous is now the newest post, and the newest
+post’s next is the oldest, as in BonBon and cmarkbrowser (v0.0.3), which
+read the same table of contents and wrap. They had one arrow each before
+(DR-0025 3). The HTML of the oldest and newest post of every site with
+two or more posts changes on the next <code>generate</code>; one post
+still has none, and two point at each other.</li>
+<li>Unchanged: pages and collections get none (DR-0025 2); a declared
+sequence keeps its ends (DR-0026), which is left open in DR-0040; a
+document’s own <code>urlPrev</code> and <code>urlNext</code> still win.
+antenna still wraps inside the posts, where BonBon would go on into the
+group above or below them.</li>
+<li><code>antenna help generate</code> (and
+<code>antenna-generate.7.md</code>) say the ends wrap.</li>
+</ul>
+<h3 id="changed-harvest-fetches-through-markdownwebs-fetch">Changed:
+harvest fetches through markdownweb’s <code>fetch</code></h3>
+<ul>
+<li>The HTTP client of harvest is
+<code>github.com/rsdoiel/markdownweb/fetch</code> (markdownweb DR-0002);
+antenna keeps its pause, its User-Agent, its five redirects and its exit
+classes, and still does not read <code>robots.txt</code> (DR-0035). New:
+a 429 or 503 with a <code>Retry-After</code> of up to two minutes is
+waited out and tried once more, a longer one is unavailable (69), and a
+feed or table of contents over 32 MiB is a data error (65).</li>
+<li>Documented: <code>userAgent</code> in <code>antenna.yaml</code> sets
+the User-Agent harvest sends; empty or missing means
+<code>antenna/VERSION HASH</code>. It already worked; it was not in
+<code>antenna help configuration</code>. Tested through
+<code>antenna harvest</code>.</li>
+</ul>
+<h3
+id="changed-front-matter-macros-and-includes-come-from-frontmatter-v0.0.1">Changed:
+front matter, macros and includes come from <code>frontmatter</code>
+v0.0.1</h3>
+<ul>
+<li><code>SplitFrontMatter</code>, the <code>{{page.NAME}}</code>
+expander and the include directives are now
+<code>github.com/rsdoiel/frontmatter</code> calls; the copies in antenna
+are gone. Checked on a copy of the blog site: every page (199) renders
+to the same HTML, Markdown copy, warnings and exit status as before, and
+<code>generate</code> gives the same files, twice.</li>
+<li>New: a dotted key reaches into a nested table,
+<code>{{page.source.title}}</code>. A leading UTF-8 byte-order mark in a
+source file is skipped.</li>
+</ul>
 <h2 id="v0.2.1-2026-11-25">v0.2.1 — 2026-11-25</h2>
 <h3 id="added-a-cap-on-the-items-each-feed-shows-dr-0039">Added: a cap
 on the items each feed shows (DR-0039)</h3>

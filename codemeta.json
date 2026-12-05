@@ -29,10 +29,10 @@
   "softwareRequirements": [
     "Go >= 1.27.4",
     "github.com/rsdoiel/frontmatter >= 0.0.1",
-    "github.com/rsdoiel/markdownweb >= 0.0.4",
+    "github.com/rsdoiel/markdownweb >= 0.0.12",
     "github.com/rsdoiel/opml >= 0.0.12",
     "github.com/rsdoiel/stylefrom >= 0.0.2",
-    "github.com/rsdoiel/termlib >= 0.0.10",
+    "github.com/rsdoiel/termlib >= 0.0.12",
     "CMTools >= 0.0.45b"
   ],
   "softwareSuggestions": [

@@ -1,4 +1,4 @@
-%antenna(1) user manual | version 0.2.2 afb68a5
+%antenna(1) user manual | version 0.2.2 8454e0e
 % R. S. Doiel
 % 2026-11-26
 
