@@ -151,3 +151,13 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
       Also, the link text there is lower case (`skip to main content`) where generated pages use `Skip to main content`.
 - [ ] issue #28 rss.chat is interesting, how does it related to antennaApp's feed oriented CMS approach
       I need to review Dave Winer's rss.chat and see where Antenna App fits in with it. I think the pieces are there in Antenna App are ready there's the concept of integrating URLs that hold a copy link, there's the concept of a post and hooks for a reply process. I need to review what rss.chat is doing to make sure I interoperate with it.
+
+## GitHub
+
+- [ ] issue #? Markdown Web Support for HTML rendering
+      In the Markdown Web you can pass someone an HTML URL and if that page has a link relation of alternative pointing
+      at the Markdown version of the page the BonBon and other Markdown Web browsers will take advantage of it to
+      rendering the Markdown version in the browser. Antenna Pages should support that. For existing sites that
+      probably means an update to the page's theme but when generating the default theme that should automatically
+      be included in the head element secetion of that YAML describing how to build the page.
+
