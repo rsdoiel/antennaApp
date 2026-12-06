@@ -111,10 +111,10 @@ address that is not http, https, mailto or relative is ignored with a warning.
 A post that gives neither key gets them when the site is generated, from the
 site's table of contents (see antenna help generate): the older post as previous
 and the newer as next. A page gets none, since the table of contents lists pages
-in file-name order, which is not a sequence; a page or post in a sequence named
-in the sequences setting of antenna.yaml gets that sequence's neighbours
-instead (see antenna help configuration). A key you write always wins over
-these.
+in file-name order, which is not a sequence; a page, post or collection page in
+a loop named in the sequences setting of antenna.yaml gets the neighbours that
+loop gives it instead (see antenna help configuration). A key you write always
+wins over these.
 
 # MARGIN IMAGE
 

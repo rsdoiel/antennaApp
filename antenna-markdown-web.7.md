@@ -53,9 +53,12 @@ validate finds them (link-html) and antenna migrate-links rewrites them to
 - .well-known/bonbon.json, only when the bonbon setting of antenna.yaml has a
   key (see WHAT IS NOT DONE).
 - Previous and next links on posts, taken from that table of contents (the older
-  post and the newer one; the oldest and newest wrap to each other), and on the pages and posts of a sequence named in the
-  sequences setting of antenna.yaml, unless the document sets urlPrev and
-  urlNext itself. A page in no sequence gets none.
+  post and the newer one; the oldest and newest wrap to each other), and on the
+  pages, posts and collection items pages of a loop named in the sequences
+  setting of antenna.yaml, in the loop's order and wrapping at its ends, unless
+  the document sets urlPrev and urlNext itself. A page in no loop gets none.
+- For each directory entry of sequences, the folder's own table of contents,
+  FOLDER/.well-known/toc.opml, included from the root's.
 - The same files, byte for byte, when nothing changed: generate rewrites a file
   only when its content changes, so a repository kept in git shows only real
   changes.

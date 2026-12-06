@@ -7,6 +7,16 @@
 - Fixed (issue #29): a post's `keywords` are written to the feed as `<category>` elements, merged with its `categories` (`categories` first, then the keywords not already there, compared without regard to case). Before, only `categories` reached the feed although the help documents `keywords` as the list of tags. A post stored earlier gets its categories the next time it is posted.
 - Fixed: the documentation site's skip link reads "Skip to main content" and its target takes focus (`tabindex="-1"`), as on generated pages.
 
+### Added: loops, a table of contents per folder, and a curated root order (antennaApp DR-0042)
+
+BonBon draws a page's arrows from the table of contents, and a page under a folder that has its own `toc.opml`, included from the root's, steps through that outline alone. antenna now writes those outlines from the `sequences` setting of `antenna.yaml`.
+
+- A directory entry (`path: blog/`, `order: date`) is a closed loop. `generate` writes `blog/.well-known/toc.opml` with every page, post and collection items page under the folder, in the entry's order, and lists one include for it in the root outline after the groups. The longest path claims a document, so nested folders work; a shallower folder is listed before a deeper one because BonBon takes the last matching include. The folder's own `index` is a stop. Name order ignores case.
+- A list file (a path ending in `.md`) orders the loop of the folder it sits in: its own page, then the documents it links in that folder, in document order, then the rest of the folder. A list file in the root folder orders the root outline as one run, then the rest alphabetically; the `STEM_items.md` page of a collection is a member. On the antenna site `sequences: [{path: index.md}]` makes `toc.opml` follow `index.md`, which is what BonBon's arrows read. A list file in a folder with no entry makes that folder's loop when it links a document there.
+- The HTML arrows follow the same order and wrap at the ends. Collection pages (`STEM_items.html`) get previous and next in the head and the page; they had none. The generated Markdown copy of a member has no `urlPrev` or `urlNext` (the outline gives them); a post that a list file in another folder places in a series keeps that series' neighbours (DR-0026). A collection's page is a stop once its `STEM_items.md` exists, so a new collection's arrows appear on the second `generate`.
+- Configuration errors (exit 78): a directory entry on a `subsites` folder, and a path that leaves the site. New `validate` findings: `toc-member-unpublished`, `toc-folder-stale` and, for a loop's outline, `toc-stale`. `sequence-empty` and `sequence-overlap` now judge a directory entry by its loop. antenna marks the outlines it writes for loops with `<generator>antenna</generator>` and never deletes one.
+- Changed (DR-0026 amended): a directory entry now includes the folder's `index` and everything below it, and its ends wrap; before it held only the files directly in the folder, without `index.md`, and did not wrap. A site with no `sequences` writes the same files as before.
+
 ## v0.2.2 — 2026-11-26
 
 ### Changed: markdownweb is v0.0.4

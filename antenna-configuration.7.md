@@ -48,21 +48,36 @@ descriptionMax
   non-numeric value is a configuration error (exit 78)
 
 sequences
-: (optional) the paths that hold a sequence of pages or posts, so previous and
-  next are derived for their members. A list of entries, each with path
-  (required) and order (optional). A path ending in / is a directory: its
-  members are the published Markdown files directly in it, other than
-  index.md, in order name (the default, by file name), date (oldest first, by
-  pubDate or datePublished) or date-desc. A path ending in .md is a list file:
-  its members are the site-local links in its body to published Markdown, in
-  document order, each once; it takes no order. The list file is not a member
-  of its own sequence. A member's previous and next are its neighbours in the
-  sequence; the first has only a next and the last only a previous. A document
-  in two sequences takes the first one listed. The previous and next are
-  written to the HTML and to the generated Markdown copy of a page, never to
-  your own Markdown file. A missing path, an unknown order, an order on a list
-  file, an entry with no path or a path listed twice is a configuration error
-  (exit 78); antenna validate warns about a path that is not there.
+: (optional) the orders in which BonBon and the HTML pages step through the
+  site. A list of entries, each with path (required) and order (optional).
+  A path ending in / is a directory and a closed loop: generate writes the
+  folder's own table of contents, FOLDER/.well-known/toc.opml, with every
+  page, post and collection items page listed under the folder, however deep,
+  in order name (the default, by file name, ignoring case), date (oldest
+  first, by pubDate or datePublished) or date-desc, and an include outline
+  for it in the root table of contents. A document belongs to the loop with
+  the longest path that contains it, so blog/ and blog/2026/ can both be
+  loops; a folder that is a prefix of another is listed first because BonBon
+  takes the last include that matches. Arrows loop inside the loop and wrap at
+  its ends.
+  A path ending in .md is a list file; it takes no order. It orders the loop
+  of the folder it sits in: its own page first, then the documents it links in
+  that folder, in document order, each once, then the rest of the folder in
+  the folder's order. A list file in a folder with no entry makes that folder's
+  loop when it links at least one document there. A list file in the root
+  folder orders the root table of contents as one run (the rest follows
+  alphabetically), and the collections' items pages it links are members. A
+  link to a document outside the list file's folder is not part of the folder's
+  loop; a post that a list file in another folder places in a series gets that
+  series' neighbours, first sequence listed first, with no wrap.
+  A loop's order is in toc.opml, which BonBon reads, so the generated Markdown
+  copy of a member has no urlPrev or urlNext; the HTML shows the same arrows.
+  Nothing is ever written to your own Markdown. A missing path, an unknown
+  order, an order on a list file, an entry with no path, a path listed twice, a
+  path that leaves the site, or a directory that is also a subsites folder is a
+  configuration error (exit 78); antenna validate warns about a path that is
+  not there, a loop outline that is missing, out of date or no longer declared,
+  and a list file link that is not a stop.
 
 subsites
 : (optional) other Markdown sites on the same host, so this site's table of

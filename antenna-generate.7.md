@@ -87,10 +87,29 @@ neither urlPrev nor urlNext in their front matter: the older post as previous
 and the newer as next. The ends wrap: the oldest post's previous is the newest and
 the newest post's next is the oldest; one post has none. A page gets none from
 the table of contents, because pages are listed in file-name order, which is not
-a sequence. A page or post in a sequence named in the sequences setting of
-antenna.yaml gets that sequence's previous and next instead, and the generated
-Markdown copy of such a page carries them as urlPrev and urlNext. The author's
-own keys always win, and nothing is written into your Markdown.
+a sequence.
+
+The sequences setting of antenna.yaml changes that (see antenna help
+configuration). A directory entry such as blog/ is a closed loop: generate
+writes the folder's own table of contents, htdocs/blog/.well-known/toc.opml,
+with every listed page, post and collection items page under the folder in the
+entry's order, and adds one include outline for it to the root outline, after
+the groups. BonBon gives every page under that folder the arrows of that
+outline alone, so the arrows loop inside the folder, and the previous and next
+links in the HTML follow the same order and wrap at the ends. A list file
+(a path ending in .md) orders the loop of the folder it sits in: its own page
+first, then the documents it links, in document order, then the rest of the
+folder. A list file in the site's root folder orders the root outline the same
+way, as one run, with the rest in alphabetical order after it; the pages and
+collections it places get arrows from it, the others none. Collection pages get
+previous and next in the HTML as pages do. The generated Markdown copy of a
+document in a loop carries no urlPrev or urlNext, because the outline gives
+them. A post that a list file places in a series of another folder keeps the
+series' neighbours. The author's own keys always win, and nothing is written
+into your Markdown.
+
+A collection's items page is listed once its STEM_items.md has been written, so
+the arrows of a new collection's page appear on the second generate.
 
 # PARAMETERS
 

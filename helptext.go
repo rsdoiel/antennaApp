@@ -817,10 +817,29 @@ neither urlPrev nor urlNext in their front matter: the older post as previous
 and the newer as next. The ends wrap: the oldest post's previous is the newest and
 the newest post's next is the oldest; one post has none. A page gets none from
 the table of contents, because pages are listed in file-name order, which is not
-a sequence. A page or post in a sequence named in the sequences setting of
-antenna.yaml gets that sequence's previous and next instead, and the generated
-Markdown copy of such a page carries them as urlPrev and urlNext. The author's
-own keys always win, and nothing is written into your Markdown.
+a sequence.
+
+The sequences setting of antenna.yaml changes that (see {app_name} help
+configuration). A directory entry such as blog/ is a closed loop: generate
+writes the folder's own table of contents, htdocs/blog/.well-known/toc.opml,
+with every listed page, post and collection items page under the folder in the
+entry's order, and adds one include outline for it to the root outline, after
+the groups. BonBon gives every page under that folder the arrows of that
+outline alone, so the arrows loop inside the folder, and the previous and next
+links in the HTML follow the same order and wrap at the ends. A list file
+(a path ending in .md) orders the loop of the folder it sits in: its own page
+first, then the documents it links, in document order, then the rest of the
+folder. A list file in the site's root folder orders the root outline the same
+way, as one run, with the rest in alphabetical order after it; the pages and
+collections it places get arrows from it, the others none. Collection pages get
+previous and next in the HTML as pages do. The generated Markdown copy of a
+document in a loop carries no urlPrev or urlNext, because the outline gives
+them. A post that a list file places in a series of another folder keeps the
+series' neighbours. The author's own keys always win, and nothing is written
+into your Markdown.
+
+A collection's items page is listed once its STEM_items.md has been written, so
+the arrows of a new collection's page appear on the second generate.
 
 # PARAMETERS
 
@@ -1922,11 +1941,22 @@ sequence-path-missing
 : A path in the sequences setting of antenna.yaml is not there (warning).
 
 sequence-empty
-: A sequence has no members (info).
+: A sequence has no members: a list file that links nothing the table of
+contents lists, or a directory with no listed document under it (info).
 
 sequence-overlap
-: A document is in more than one sequence and takes the neighbours of the
-first (info).
+: A document is in more than one list file's sequence and takes the neighbours
+of the first (info).
+
+toc-member-unpublished
+: A list file links a Markdown file that is not a stop of the tour, so the arrows
+pass over it: one that is not published, or one that is published but is not a
+page, post or collection items page antenna lists (warning). Reported at the
+list file.
+
+toc-folder-stale
+: A FOLDER/.well-known/toc.opml that antenna wrote for a loop is there, but
+sequences no longer declares the loop (warning). {app_name} never deletes it.
 
 row-output-missing
 : The pages table records an output that is not there (warning). Run
@@ -1949,7 +1979,8 @@ not-published
 it out (warning).
 
 toc-stale
-: .well-known/toc.opml is missing or is not what generate would write (warning).
+: .well-known/toc.opml, or the table of contents of a loop (FOLDER/.well-known/toc.opml),
+is missing or is not what generate would write (warning). Run {app_name} generate.
 
 bonbon-json
 : .well-known/bonbon.json differs from the bonbon setting, is not a JSON
@@ -2153,21 +2184,36 @@ descriptionMax
   non-numeric value is a configuration error (exit 78)
 
 sequences
-: (optional) the paths that hold a sequence of pages or posts, so previous and
-  next are derived for their members. A list of entries, each with path
-  (required) and order (optional). A path ending in / is a directory: its
-  members are the published Markdown files directly in it, other than
-  index.md, in order name (the default, by file name), date (oldest first, by
-  pubDate or datePublished) or date-desc. A path ending in .md is a list file:
-  its members are the site-local links in its body to published Markdown, in
-  document order, each once; it takes no order. The list file is not a member
-  of its own sequence. A member's previous and next are its neighbours in the
-  sequence; the first has only a next and the last only a previous. A document
-  in two sequences takes the first one listed. The previous and next are
-  written to the HTML and to the generated Markdown copy of a page, never to
-  your own Markdown file. A missing path, an unknown order, an order on a list
-  file, an entry with no path or a path listed twice is a configuration error
-  (exit 78); {app_name} validate warns about a path that is not there.
+: (optional) the orders in which BonBon and the HTML pages step through the
+  site. A list of entries, each with path (required) and order (optional).
+  A path ending in / is a directory and a closed loop: generate writes the
+  folder's own table of contents, FOLDER/.well-known/toc.opml, with every
+  page, post and collection items page listed under the folder, however deep,
+  in order name (the default, by file name, ignoring case), date (oldest
+  first, by pubDate or datePublished) or date-desc, and an include outline
+  for it in the root table of contents. A document belongs to the loop with
+  the longest path that contains it, so blog/ and blog/2026/ can both be
+  loops; a folder that is a prefix of another is listed first because BonBon
+  takes the last include that matches. Arrows loop inside the loop and wrap at
+  its ends.
+  A path ending in .md is a list file; it takes no order. It orders the loop
+  of the folder it sits in: its own page first, then the documents it links in
+  that folder, in document order, each once, then the rest of the folder in
+  the folder's order. A list file in a folder with no entry makes that folder's
+  loop when it links at least one document there. A list file in the root
+  folder orders the root table of contents as one run (the rest follows
+  alphabetically), and the collections' items pages it links are members. A
+  link to a document outside the list file's folder is not part of the folder's
+  loop; a post that a list file in another folder places in a series gets that
+  series' neighbours, first sequence listed first, with no wrap.
+  A loop's order is in toc.opml, which BonBon reads, so the generated Markdown
+  copy of a member has no urlPrev or urlNext; the HTML shows the same arrows.
+  Nothing is ever written to your own Markdown. A missing path, an unknown
+  order, an order on a list file, an entry with no path, a path listed twice, a
+  path that leaves the site, or a directory that is also a subsites folder is a
+  configuration error (exit 78); {app_name} validate warns about a path that is
+  not there, a loop outline that is missing, out of date or no longer declared,
+  and a list file link that is not a stop.
 
 subsites
 : (optional) other Markdown sites on the same host, so this site's table of
@@ -2416,9 +2462,12 @@ validate finds them (link-html) and {app_name} migrate-links rewrites them to
 - .well-known/bonbon.json, only when the bonbon setting of antenna.yaml has a
   key (see WHAT IS NOT DONE).
 - Previous and next links on posts, taken from that table of contents (the older
-  post and the newer one; the oldest and newest wrap to each other), and on the pages and posts of a sequence named in the
-  sequences setting of antenna.yaml, unless the document sets urlPrev and
-  urlNext itself. A page in no sequence gets none.
+  post and the newer one; the oldest and newest wrap to each other), and on the
+  pages, posts and collection items pages of a loop named in the sequences
+  setting of antenna.yaml, in the loop's order and wrapping at its ends, unless
+  the document sets urlPrev and urlNext itself. A page in no loop gets none.
+- For each directory entry of sequences, the folder's own table of contents,
+  FOLDER/.well-known/toc.opml, included from the root's.
 - The same files, byte for byte, when nothing changed: generate rewrites a file
   only when its content changes, so a repository kept in git shows only real
   changes.
@@ -2609,10 +2658,10 @@ address that is not http, https, mailto or relative is ignored with a warning.
 A post that gives neither key gets them when the site is generated, from the
 site's table of contents (see antenna help generate): the older post as previous
 and the newer as next. A page gets none, since the table of contents lists pages
-in file-name order, which is not a sequence; a page or post in a sequence named
-in the sequences setting of antenna.yaml gets that sequence's neighbours
-instead (see antenna help configuration). A key you write always wins over
-these.
+in file-name order, which is not a sequence; a page, post or collection page in
+a loop named in the sequences setting of antenna.yaml gets the neighbours that
+loop gives it instead (see antenna help configuration). A key you write always
+wins over these.
 
 # MARGIN IMAGE
 

@@ -154,11 +154,22 @@ sequence-path-missing
 : A path in the sequences setting of antenna.yaml is not there (warning).
 
 sequence-empty
-: A sequence has no members (info).
+: A sequence has no members: a list file that links nothing the table of
+contents lists, or a directory with no listed document under it (info).
 
 sequence-overlap
-: A document is in more than one sequence and takes the neighbours of the
-first (info).
+: A document is in more than one list file's sequence and takes the neighbours
+of the first (info).
+
+toc-member-unpublished
+: A list file links a Markdown file that is not a stop of the tour, so the arrows
+pass over it: one that is not published, or one that is published but is not a
+page, post or collection items page antenna lists (warning). Reported at the
+list file.
+
+toc-folder-stale
+: A FOLDER/.well-known/toc.opml that antenna wrote for a loop is there, but
+sequences no longer declares the loop (warning). antenna never deletes it.
 
 row-output-missing
 : The pages table records an output that is not there (warning). Run
@@ -181,7 +192,8 @@ not-published
 it out (warning).
 
 toc-stale
-: .well-known/toc.opml is missing or is not what generate would write (warning).
+: .well-known/toc.opml, or the table of contents of a loop (FOLDER/.well-known/toc.opml),
+is missing or is not what generate would write (warning). Run antenna generate.
 
 bonbon-json
 : .well-known/bonbon.json differs from the bonbon setting, is not a JSON
