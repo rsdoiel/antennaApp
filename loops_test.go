@@ -281,8 +281,8 @@ func TestARootListFileOrdersTheRootOutline(t *testing.T) {
 	got := rootURLs(root)
 	// posts come last, oldest first, as before
 	want := []string{
-		"news_items.md", "series/books.md", "about.md", // the list's order
-		"index.md", // a straggler: the list file itself
+		"index.md",                                     // the list file is the first stop
+		"news_items.md", "series/books.md", "about.md", // then its links, in its order
 		"blog/2025/12/25/old.md", "blog/2026/10/30/a.md", "blog/2026/11/02/b.md", "blog/2026/11/19/c.md",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
@@ -304,7 +304,7 @@ func TestRootStragglersAreAlphabetical(t *testing.T) {
 	cfg.GenerateTOC(&bytes.Buffer{})
 	root, _ := readTOC(t, htdocs)
 	got := rootURLs(root)
-	want := []string{"series/books.md", "about.md", "index.md", "news_items.md"}
+	want := []string{"index.md", "series/books.md", "about.md", "news_items.md"}
 	if strings.Join(got[:4], "\n") != strings.Join(want, "\n") {
 		t.Errorf("order %v, want it to start %v", got, want)
 	}
@@ -329,7 +329,7 @@ func TestAListFileInAFolderMakesThatFoldersLoop(t *testing.T) {
 		t.Fatalf("%s\n%s", err, eout.String())
 	}
 	got := readFolderTOC(t, htdocs, "series")
-	want := []string{"series/z.md", "series/books.md", "series/a.md", "series/index.md"}
+	want := []string{"series/index.md", "series/z.md", "series/books.md", "series/a.md"}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("series loop:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
@@ -377,7 +377,7 @@ func TestLinksThatAreNotListedAreNotMembers(t *testing.T) {
 	cfg.GenerateTOC(&bytes.Buffer{})
 	root, _ := readTOC(t, htdocs)
 	got := rootURLs(root)
-	if got[0] != "news_items.md" {
+	if got[0] != "index.md" || got[1] != "news_items.md" {
 		t.Errorf("order %v", got)
 	}
 	for _, u := range got {

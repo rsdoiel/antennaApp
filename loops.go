@@ -60,9 +60,9 @@ type loopPlan struct {
  * a loop of the folder it sits in when it links at least one listed document
  * in that folder, unless the folder already has one; a list file in the root
  * folder orders the root outline instead. Each document goes to the loop with
- * the longest path that contains it. In a loop, the documents the folder's
- * list files link come first, in document order (the list files in the order
- * of antenna.yaml, each document once), then the rest in the entry's order
+ * the longest path that contains it. In a loop, each of the folder's list
+ * files comes first, followed by the documents it links, in document order
+ * (the list files in the order of antenna.yaml, each document once), then the rest in the entry's order
  * (name, date or date-desc; name by default). A link to a document outside the
  * folder, or one the outline does not list, is not a member.
  *
@@ -86,6 +86,7 @@ type loopPlan struct {
 func (cfg *AppConfig) claimLoops(htdocs string, groups [][]tocEntry) loopPlan {
 	type listFile struct {
 		folder  string // "series/", or "" for the root
+		md      string // the list file itself
 		members []string
 	}
 	var loops []*loopFolder
@@ -114,7 +115,7 @@ func (cfg *AppConfig) claimLoops(htdocs string, groups [][]tocEntry) loopPlan {
 			continue
 		}
 		folder := path.Dir(clean)
-		lf := listFile{folder: ""}
+		lf := listFile{folder: "", md: clean}
 		if folder != "." {
 			lf.folder = folder + "/"
 		}
@@ -154,6 +155,12 @@ func (cfg *AppConfig) claimLoops(htdocs string, groups [][]tocEntry) loopPlan {
 		for _, lf := range lists {
 			if lf.folder != folder {
 				continue
+			}
+			// The list file is the first stop of its own members, when the
+			// outline lists it (DR-0042 4).
+			if e, ok := byMD[lf.md]; ok && !done[lf.md] && len(lf.members) > 0 {
+				done[lf.md] = true
+				placed = append(placed, e)
 			}
 			for _, md := range lf.members {
 				if e, ok := byMD[md]; ok && !done[md] {
