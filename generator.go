@@ -761,6 +761,12 @@ func (gen *Generator) Generate(eout io.Writer, appName string, cfg *AppConfig, c
 	// and a stale one is removed (DR-0034 5); this is known only when the
 	// Markdown rendering was made.
 	emptyItems := aggregate && wantItemsMD && mdCount == 0
+	// The pages collection writes no items file, so mdCount does not tell. It
+	// gets the same rule: with no item to show, no pages.html, and a stale one
+	// is removed (the else branch below).
+	if isPagesCollection(collection) && collection.Mode != "page-index" && !wantItemsMD {
+		emptyItems = gen.noItemsToShow(db, collection)
+	}
 	if collection.WantsHTML() && !emptyItems {
 		var out bytes.Buffer
 		if collection.Mode == "page-index" {
@@ -909,4 +915,30 @@ func (collection *Collection) reportLeftoverPostHTML(eout io.Writer, cfg *AppCon
 			collection.File, len(left), left[0])
 	}
 	return nil
+}
+
+/** noItemsToShow reports whether collection has no item the page would show.
+ * It renders the Markdown items into a buffer that is thrown away, with the
+ * generator's error stream muted so a row reported here is reported once, by
+ * the real render. It is used for the pages collection, which writes no items
+ * file, so that an empty one writes no pages.html either.
+ *
+ * Parameters:
+ *   db         (*sql.DB)      — the collection's open database
+ *   collection (*Collection)  — the collection
+ *
+ * Returns:
+ *   bool — true only when the render succeeded and found no item; an error
+ *          is not taken to mean empty
+ *
+ * Example:
+ *   if gen.noItemsToShow(db, collection) { os.Remove(htmlName) }
+ */
+func (gen *Generator) noItemsToShow(db *sql.DB, collection *Collection) bool {
+	saved := gen.eout
+	gen.eout = nil
+	defer func() { gen.eout = saved }()
+	var discard bytes.Buffer
+	n, err := gen.WriteItemsMarkdown(&discard, db, collection, clock())
+	return err == nil && n == 0
 }

@@ -182,13 +182,19 @@ func TestHarvestedItemsNeverGetTheSiteAuthor(t *testing.T) {
 	if err := runIn(t, "generate"); err != nil {
 		t.Fatalf("generate: %s", err)
 	}
-	if strings.Contains(readText(t, "pages.html"), "author:R. S. Doiel") {
+	html := readText(t, "pages.html")
+	if !strings.Contains(html, "Elsewhere") {
+		t.Fatalf("the harvested item is not on the page, so the check below proves nothing:\n%s", html)
+	}
+	if strings.Contains(html, "author:R. S. Doiel") {
 		t.Errorf("someone else's item was given the site's author")
 	}
 }
 
 // insertHarvestedItem adds a published item that has no postPath, the way a
-// harvested feed item is stored, and no author of its own.
+// harvested feed item is stored, and no author of its own. It has a
+// description because the page shows an item only when it has one (or no
+// title), and a pages page with nothing to show is not written.
 func insertHarvestedItem(t *testing.T, dbName string) error {
 	t.Helper()
 	db, err := sql.Open("sqlite", dbName)
@@ -196,8 +202,8 @@ func insertHarvestedItem(t *testing.T, dbName string) error {
 		return err
 	}
 	defer db.Close()
-	_, err = db.Exec(`INSERT INTO items (link, title, pubDate, status, label, postPath)
-		VALUES ('https://other.example/a', 'Elsewhere', '2026-11-19', 'published', 'Other', '')`)
+	_, err = db.Exec(harvested("https://other.example/a", "Elsewhere", "Seen on another site.",
+		"2026-11-19", "published", "Other"))
 	return err
 }
 
