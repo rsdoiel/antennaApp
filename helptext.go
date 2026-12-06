@@ -2445,6 +2445,21 @@ A site written before this can have many links to .html pages. {app_name}
 validate finds them (link-html) and {app_name} migrate-links rewrites them to
 .md, as a dry run first.
 
+# FROM AN HTML ADDRESS TO ITS MARKDOWN
+
+Someone who is given the address of an HTML page can still reach its Markdown:
+a Markdown reader follows <link rel="alternate" type="text/markdown"> in the
+page's head. {app_name} writes that link in every HTML page it generates, naming
+the right file for each: a page's Markdown copy beside it, a post's .md file,
+a collection's STEM_items.md. Nothing is needed in the generator YAML (the
+theme). Its link list is copied into every page, so a Markdown alternate
+written there would name the same file for all of them; validate warns about it.
+
+A site generated before this existed needs only a new generate, not a changed
+theme. A page that has no Markdown rendering declares none: the page of the
+pages collection unless markdownItems: true is set for it, the page of a
+collection in page-index mode, and any page you wrote as HTML by hand.
+
 # WHAT GENERATE PUBLISHES
 
 (see: {app_name} help generate)

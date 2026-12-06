@@ -21,6 +21,8 @@ Ideas, not quite a roadmap
 
 ## Up Next
 
+- [ ] A Markdown rendering for a page-index collection's page (`mode: page-index`, STEM.html), so its HTML page can declare a Markdown alternate. Today it has none (found 2026-12-06 on a fresh site). Probably a short list of links written beside the page; needs a record first.
+- [ ] Decide whether the pages collection's page (`pages.html`, the blog's listing of posts) should declare a Markdown alternate by default. It does with `markdownItems: true`; the default is off because DR-0008 left the pages collection out. Turning it on by default adds a `pages_items.md` to every existing site on its next generate.
 - [ ] Write `/.well-known/cmarkfind.json` when the site publishes a cmarkfind index: a small JSON object, `{"index": "/cmarkfind/manifest.json"}`, a same-origin path (or address) of the index's `manifest.json`, beside `toc.opml` and `bonbon.json`. cmarkfind's `indexer discover` reads it and, when it is absent, tries `/cmarkfind/manifest.json` at the site root, so a site that publishes there needs no file. Nothing goes in `toc.opml` (BonBon's author moved site settings out of the head). Needs an antennaApp record when built; cmarkfind DR-0017 (proposed) has the file's rules. Not before cmarkfind's Phase 7 is built.
 - [ ] Write a `search` key in `/.well-known/cmarkfind.json` when a site names a search service (an `http(s)` address or absolute path of an OpenSearch description; it may be another origin), and `urlSearch` through the `bonbon` mapping already there. Defined by cmarkfind DR-0019 (proposed); read by markdownweb DR-0005 (proposed). Needs an antennaApp record when built.
 
@@ -158,7 +160,8 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
 
 ## GitHub
 
-- [ ] issue #30 Markdown Web Support for HTML rendering
+- [x] issue #30 Markdown Web Support for HTML rendering
+      Closed 2026-12-06: antenna writes `<link rel="alternate" type="text/markdown">` in every HTML page it generates (a page, a post, a collection's items page), naming the right Markdown for each. A line in the theme YAML cannot do this: its link list is copied into every page (`validate` warns, `alternate-static`). Measured: 20 of 20 pages on the antenna site; on the blog copy 181 of 186, the other five being hand-written pages and the pages collection's `pages.html`. An existing site needs a new `generate`, not a theme change. Two outputs have no Markdown rendering: see the two items under "Up Next". Documented in `antenna help markdown-web`.
       In the Markdown Web you can pass someone an HTML URL and if that page has a link relation of alternative pointing
       at the Markdown version of the page the BonBon and other Markdown Web browsers will take advantage of it to
       rendering the Markdown version in the browser. Antenna Pages should support that. For existing sites that

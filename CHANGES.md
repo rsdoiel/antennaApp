@@ -6,6 +6,7 @@
 - Fixed: a pages collection with no item to show no longer writes an empty `pages.html`, and one left by an earlier run is removed, as an aggregate collection's items page already was (DR-0034 5). `pages.xml` is written as before.
 - Fixed (issue #29): a post's `keywords` are written to the feed as `<category>` elements, merged with its `categories` (`categories` first, then the keywords not already there, compared without regard to case). Before, only `categories` reached the feed although the help documents `keywords` as the list of tags. A post stored earlier gets its categories the next time it is posted.
 - Fixed: the documentation site's skip link reads "Skip to main content" and its target takes focus (`tabindex="-1"`), as on generated pages.
+- Documented (issue #30): every HTML page antenna generates declares its Markdown alternate, the right file for each page, so a Markdown reader given an HTML address finds the Markdown. A theme needs no line for it (`antenna help markdown-web`). The page of the pages collection (unless `markdownItems: true`) and the page of a page-index collection have no Markdown rendering and declare none.
 
 ### Added: loops, a table of contents per folder, and a curated root order (antennaApp DR-0042)
 
