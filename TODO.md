@@ -10,7 +10,7 @@ Ideas, not quite a roadmap
 ## Bugs
 
 - [ ] It think there is a bug in forming the toc.opml file for the antenna website. Many of the aggregations get skipped when using BonBon's nav arrows from set from the toc.opml file.
-- [ ] Writing a pages.html file doesn't make sense if there is no content. This is appearing all the time now in the antenna website.
+- [x] A pages collection with no item to show writes no `pages.html`, and a stale one is removed (2026-12-06; DR-0034 5 applied to the pages collection). Test `TestEmptyPagesCollectionWritesNoPagesHTML`. Reproduced on a copy of the antenna site, which has five pages and no items.
 - [x] Built 2026-11-25 (antennaApp DR-0037, uncommitted); checked on a copy of the antenna site: root-relative `href`/`src` in the four `_items.html` files 0 after, stored items unchanged. Original report: root-relative links and images in harvested item bodies are kept as written, so they resolve against the antenna site, not the site the item came from, and break. Found 2026-11-23 on the antenna site (v0.2.0): `columns_items.html` has 94 such links (`/images/bluecore-editor.png`, `/2026/08/02/games-at-the-press-of-a-button-the-rip-o-bot/`), `pacific_items.html` 21 (`/ascc-career-fair`, `/behavioral-health`), `retro_computing_items.html` 12, `writing_items.html` 2. The same holds in `*_items.md` and, if the feed carries the HTML, in `STEM.xml`. Wanted: when rendering an item, resolve a relative `href` or `src` (root-relative, and page-relative) against the item's `link` (or the feed's `xml:base` when it has one), in the HTML and the items Markdown; leave absolute, `mailto:`, `#fragment` and `data:` URLs alone. Decide whether the stored item keeps the original text and only the rendering rewrites it (as the `source:markdown` front matter fix does). Needs a record first, since it changes what readers see for every collection. Reproduce through `harvest` and `generate` with a feed whose item body has `<img src="/images/x.png">` and a link `/a/b`, not by calling the renderer alone.
 
 - [x] Front matter of a harvested post's `source:markdown` showed in the item text of `columns.html` and `columns_items.md`; stripped at render time (2d58c51, 2026-11-23). `columns.xml` keeps the source as harvested.
@@ -86,6 +86,8 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
 
 ## GitHub
 
+- [x] issue #29 The keywords in the front matter are not mapping into categories in the RSS feed
+      Closed 2026-12-06: the post stored only `categories`; `keywords`, which the help documents as the list of tags, never reached the feed. The feed now carries both, merged (`categories` first, then the `keywords` not already there, compared without case). Tests `TestKeywordsBecomeFeedCategories`, `TestAKeywordsStringIsOneCategory`. A post already stored gets its categories the next time it is posted.
 - [ ] issue #3 Document what is needed to regenerate an Antenna instance when using version control, document the trade offs
 - [ ] issue #4 Document how to "theme" a Antenna App site
       Theming would be a combination of the collection YAML describing how to be build aggregate page but it also includes CSS and JavaScript. This needs to be illustrated such that people with visual design skills can see how to make an Antenna App site look good.
@@ -127,7 +129,8 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
       I was getting a odd interpretation of dollar signs. I think I have the math mode stuff turned on by default and that is why I need to escape the dollar signs.  I need to remove that option but figure out a nice way to turning it back on if I happen to write something in Markdown that needs to expression Math equations.
 
       Take a look at [glow](https://github.com/charmbracelet/glow), it is a nice terminal Markdown render and see what they are using.
-- [ ] issue #23 RSS guid is written as cid://..., not a valid permalink
+- [x] issue #23 RSS guid is written as cid://..., not a valid permalink
+      Closed 2026-12-06: `rss.go` writes `isPermaLink="false"` for a `cid://` guid (DR-0029) and keeps the guid text, so item identity is unchanged. What is left is the W3C validation in #24.
       WriteItemRSS writes `<guid>cid://GUID</guid>` with no `isPermaLink` attribute. RSS 2.0 treats a guid without `isPermaLink="false"` as a permalink URL, and `cid://https://...` is not one, so a validator will probably flag it.
 
       Open question: adding `isPermaLink="false"` is the minimal fix, but any change to the guid text changes item identity for readers that key on it, and they may show old items as new. Decide whether to keep the `cid://` prefix and only add the attribute.
@@ -143,7 +146,8 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
       Decide how harvest should treat a repeated guid: update the existing row, or keep both. Readers already collapse by guid, so today the extra rows only inflate the feed.
 
       Separately, Columns lost 1 item and Science and Technology lost 4 in Thunderbird and the cause is not known; their guids are unique.
-- [ ] issue #27 page.tmpl skip link uses class visually-hidden, which has no CSS
+- [x] issue #27 page.tmpl skip link uses class visually-hidden, which has no CSS
+      Closed 2026-12-06: `visually-hidden` is defined in `css/site.css` with a focus exception, so the link was hidden until focused. Fixed what was real: the link text is "Skip to main content" and `#main-content` has `tabindex="-1"` (`TestDocsTemplateSkipLink`). The class name stays; generated sites use `skip-link` and the docs site uses its own stylesheet.
       `page.tmpl` (the pandoc template for the project's own docs site, built by `website.mak`) writes the skip link as `<a href="#main-content" class="visually-hidden">skip to main content</a>`. Generated sites use `class="skip-link"` everywhere (html.go, generator.go, css.go, DR-0002). Nothing in this repo defines `visually-hidden`, so on the docs site the link is probably always visible and never hidden until focused.
 
       Fix: use `skip-link` and make sure the docs site stylesheet defines it, or define `visually-hidden` with a focus-visible exception. Also check that the docs pages' `<main>` gets `tabindex="-1"`, as generated pages do since cc28293.
@@ -154,10 +158,65 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
 
 ## GitHub
 
-- [ ] issue #? Markdown Web Support for HTML rendering
+- [ ] issue #30 Markdown Web Support for HTML rendering
       In the Markdown Web you can pass someone an HTML URL and if that page has a link relation of alternative pointing
       at the Markdown version of the page the BonBon and other Markdown Web browsers will take advantage of it to
       rendering the Markdown version in the browser. Antenna Pages should support that. For existing sites that
       probably means an update to the page's theme but when generating the default theme that should automatically
       be included in the head element secetion of that YAML describing how to build the page.
+- [ ] issue #3 Document what is needed to regenerate an Antenna instance when using version control, document the trade offs
+- [ ] issue #4 Document how to "theme" a Antenna App site
+      Theming would be a combination of the collection YAML describing how to be build aggregate page but it also includes CSS and JavaScript. This needs to be illustrated such that people with visual design skills can see how to make an Antenna App site look good.
+- [ ] issue #12 respond action
+      I've been thinking about the post, <https://climbtothestars.org/archives/2025/09/10/rebooting-the-blogosphere-part-1-activities/> by Stephanie Booth and Dave Winer's recent efforts with WP. While I think all the contexts that Stephanie brings up are relevent to writing (at least how I think about writing) I think they all can travel over RSS 2.0.  I don't really think more is needed.
+
+      My focus remains on asynchronous, offline friendly, web presence we owned and can choose to share between private, semi-public and public internet/web contexts. Antenna is important in demonstration of that possibility. When I think about the contexts that Booth brings up my approach of post and page seem a little minimal. The missing element in post is that I have to manually past and linking in the URL to the thing I am responding to. This does, as Booth points out, introduce a level of friction in the writing process. 
+
+      If I was writing in a web browser this context is more clear, a small textarea element versus a large one. But I don't like the editor being forced into my browser. I have better writing tools and are faster and run with much less hardware requirements. Antenna will run on a Pi Zero, just need a keyboard, small screen and power supply. 
+
+      A respond action will work similar to post (could share most of the same code)  but would include the URL of the thing I'm responding to. I still wind up cutting and pasting the URL into the command line but I wouldn't necessarily need to manually linking in the Markdown. I could also use it to prepopulate the front matter which would lower the cognitive friction between getting to the writing and versus managing metadata.
+
+      If I have a response action, the link or GUID in the collection's database maybe enough to create simple threading. Might need to further enhance the items table.
+- [ ] issue #14 Easier management of a generator config
+      The various HTML parts described in the HTML page generators  can often be expressed as Markdown (e.g. a list of links for the nav element). It makes sense that you should be able to edit a short Markdown document for that element and use the to set the attribute in the page generator  YAML. Here is an example of setting the footer element from a Markdown document.
+
+      ~~~
+      antenna set-footer footer.md
+      ~~~
+
+      Markdown can be used to set header, nav, footer, top of section, bottom of section.
+
+      For the head elements, meta, link and script, I could use an interactive approach similar to CMTools.
+- [ ] issue #18 Add support for text fragment URLs in Markdown pre-processor and feed generation
+      Text fragment URLS are now widely support by evergreen web browser. A Markdown pre-processor could check links encountered for a text fragment syntax and then automatically retrieve the text and embed as a blockquote in the Markdown generated.  This make it easier to write blog posts that were responding to another site's content.  
+
+      Pages the included text fragment links could then be aggregated into their own feeds. A "commented_on.xml" RSS feed. That way people who want to interact with your blog could follow that feed to know when you commented one something.
+
+      Another approach would be to write some JavaScript that inspected the anchor elements for text fragment URLs then inject block quoted text contents based on the links. That could run pretty slow though given network distances and response times.
+
+      Need to think through how this should be integrated.
+- [ ] issue #19 Implement archival feed support (RFC 5005)
+      The default feeds can follow the default filter configuration. I need to create archival feeds for the collection. They should follow RFC 5005, , https://datatracker.ietf.org/doc/html/rfc5005.
+
+      I need to review the RFC before implementing so I implement the chaining of RSS files correctly (similar to chains of sitemaps). I need to look at Alex Schoderer's blog, https://elmc.at/mapping-the-blogosphere/ and  https://alexschroeder.ch/view/2026-01-02-xobaque
+
+      I think these are interesting ideas to move things forward.
+- [ ] issue #20 Markdown rendering to HTML assumes math mode
+      I was getting a odd interpretation of dollar signs. I think I have the math mode stuff turned on by default and that is why I need to escape the dollar signs.  I need to remove that option but figure out a nice way to turning it back on if I happen to write something in Markdown that needs to expression Math equations.
+
+      Take a look at [glow](https://github.com/charmbracelet/glow), it is a nice terminal Markdown render and see what they are using.
+- [ ] issue #24 Validate generated feeds with the W3C feed validator
+      After #22 all feeds in a copy of the live site parse as well-formed XML and Thunderbird loaded Columns, North America and Science and Technology. A conformance check against https://validator.w3.org/feed/ has not been done: it cannot reach localhost, so the feeds must be on a public address or pasted in with Validate by Direct Input.
+
+      Do this for a few feeds, including one with enclosures (north_america.xml) and one without, and record the warnings (see the guid issue). Also worth a note in the docs on how to validate feeds from a local preview.
+- [ ] issue #25 Duplicate items in a collection database share a guid
+      In a copy of the live site, north_america.xml has 1,314 items but 1,308 unique guids; Thunderbird showed 1,308. Examples: Electrek `?p=486235` and `?p=485858` each appear twice, with slightly different titles and dates. The source article was apparently harvested twice, probably after the publisher changed its link or title, and the items table keys on link, not guid.
+
+      Decide how harvest should treat a repeated guid: update the existing row, or keep both. Readers already collapse by guid, so today the extra rows only inflate the feed.
+
+      Separately, Columns lost 1 item and Science and Technology lost 4 in Thunderbird and the cause is not known; their guids are unique.
+- [ ] issue #28 rss.chat is interesting, how does it related to antennaApp's feed oriented CMS approach
+      I need to review Dave Winer's rss.chat and see where Antenna App fits in with it. I think the pieces are there in Antenna App are ready there's the concept of integrating URLs that hold a copy link, there's the concept of a post and hooks for a reply process. I need to review what rss.chat is doing to make sure I interoperate with it.
+- [x] issue #29 The keywords in the front matter are not mapping into categories in the RSS feed
+      Closed 2026-12-06: the post stored only `categories`; `keywords`, which the help documents as the list of tags, never reached the feed. The feed now carries both, merged (`categories` first, then the `keywords` not already there, compared without case). Tests `TestKeywordsBecomeFeedCategories`, `TestAKeywordsStringIsOneCategory`. A post already stored gets its categories the next time it is posted.
 

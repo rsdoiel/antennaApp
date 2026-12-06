@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-- `antenna validate`: new check `link-fragment` (warning). A link to `#heading`, or to `other.md#heading`, is checked against the headings of that Markdown file, using markdownweb's `slug` package for the fragment rule. markdownweb is pinned at a commit after v0.0.5 until its next release.
+- `antenna validate`: new check `link-fragment` (warning). A link to `#heading`, or to `other.md#heading`, is checked against the headings of that Markdown file, using markdownweb's `slug` package for the fragment rule. markdownweb is v0.0.12 in `go.mod`.
+- Fixed: a pages collection with no item to show no longer writes an empty `pages.html`, and one left by an earlier run is removed, as an aggregate collection's items page already was (DR-0034 5). `pages.xml` is written as before.
+- Fixed (issue #29): a post's `keywords` are written to the feed as `<category>` elements, merged with its `categories` (`categories` first, then the keywords not already there, compared without regard to case). Before, only `categories` reached the feed although the help documents `keywords` as the list of tags. A post stored earlier gets its categories the next time it is posted.
+- Fixed: the documentation site's skip link reads "Skip to main content" and its target takes focus (`tabindex="-1"`), as on generated pages.
 
 ## v0.2.2 — 2026-11-26
 
