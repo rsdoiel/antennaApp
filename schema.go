@@ -824,7 +824,7 @@ func (cfg *AppConfig) Post(cName string, fName string) error {
 		}
 	}
 	var categoriesSrc []byte
-	if cats := doc.GetAttributeStringSlice("categories"); len(cats) > 0 {
+	if cats := doc.FeedCategories(); len(cats) > 0 {
 		categoriesSrc, err = json.Marshal(cats)
 		if err != nil {
 			return fmt.Errorf("failed to marshal categories, %w", err)

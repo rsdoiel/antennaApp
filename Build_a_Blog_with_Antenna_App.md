@@ -194,7 +194,7 @@ Every front matter field in a post or page is written into the generated HTML `<
 | `title` | Sets the `<title>` element; not emitted as a `<meta>` |
 | `description` | Short summary for search engines |
 | `author` | Author name |
-| `keywords` | List of tags; each value gets its own `<meta>` pair |
+| `keywords` | List of tags; each value gets its own `<meta>` pair and is also a feed category (merged with `categories`) |
 | `series` | Series name for multi-part posts |
 | `seriesNumber` | Position in the series |
 | `datePublished` | Publication date (`YYYY-MM-DD`) |

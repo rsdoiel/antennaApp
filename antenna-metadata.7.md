@@ -53,7 +53,7 @@ rightMarginImageAlt
 : The alt text for rightMarginImage. antenna's own key, BonBon ignores it
 
 keywords
-: List of tags; each value gets its own <meta> pair
+: List of tags; each value gets its own <meta> pair and is also a feed category (merged with categories)
 
 postPath
 : Relative path to the generated HTML file required for posts

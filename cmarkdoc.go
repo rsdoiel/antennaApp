@@ -431,3 +431,33 @@ func LoadCommonMark(fName string) (*CommonMark, error) {
 	}
 	return doc, nil
 }
+
+/** FeedCategories returns the categories a post carries in its feed: the
+ * values of the front matter key categories, then those of keywords that are
+ * not already there. Values are compared without regard to case and trimmed;
+ * the first spelling is kept and each appears once. The help text documents
+ * keywords as the list of tags, so a post that uses only keywords still gets
+ * categories in the RSS feed.
+ *
+ * Returns:
+ *   []string — the merged values, nil when the document has neither key
+ *
+ * Example:
+ *   // categories: [news]   keywords: [Oberon, news]
+ *   cats := doc.FeedCategories() // ["news", "Oberon"]
+ */
+func (doc *CommonMark) FeedCategories() []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, key := range []string{"categories", "keywords"} {
+		for _, v := range doc.GetAttributeStringSlice(key) {
+			v = strings.TrimSpace(v)
+			if v == "" || seen[strings.ToLower(v)] {
+				continue
+			}
+			seen[strings.ToLower(v)] = true
+			out = append(out, v)
+		}
+	}
+	return out
+}

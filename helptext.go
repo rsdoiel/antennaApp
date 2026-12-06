@@ -1240,7 +1240,7 @@ Recommended additional fields:
   link        public URL to the post
   author      author name
   description summary for RSS and search engines
-  keywords    list of tags
+  keywords    list of tags (also written as the item's feed categories)
 
 After posting, run generate to rebuild the collection HTML and RSS feed.
 
@@ -2551,7 +2551,7 @@ rightMarginImageAlt
 : The alt text for rightMarginImage. antenna's own key, BonBon ignores it
 
 keywords
-: List of tags; each value gets its own <meta> pair
+: List of tags; each value gets its own <meta> pair and is also a feed category (merged with categories)
 
 postPath
 : Relative path to the generated HTML file required for posts

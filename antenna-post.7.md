@@ -25,7 +25,7 @@ Recommended additional fields:
   link        public URL to the post
   author      author name
   description summary for RSS and search engines
-  keywords    list of tags
+  keywords    list of tags (also written as the item's feed categories)
 
 After posting, run generate to rebuild the collection HTML and RSS feed.
 
