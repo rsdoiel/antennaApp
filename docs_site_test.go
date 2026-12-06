@@ -379,3 +379,36 @@ func TestSiteTocTitles(t *testing.T) {
 		t.Errorf("titles %v, want %v", texts, want)
 	}
 }
+
+// The docs template's skip link is hidden until focused (visually-hidden is
+// defined in css/site.css with a focus exception), reads as the generated
+// pages' does, and lands in a target that can take focus: without
+// tabindex="-1" on the target a keyboard user's focus stays where it was in
+// some browsers (as it did on the aggregated pages, cc28293).
+func TestDocsTemplateSkipLink(t *testing.T) {
+	tmpl, err := os.ReadFile("page.tmpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css, err := os.ReadFile(filepath.Join("css", "site.css"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`<a href="#main-content" class="([^"]+)">([^<]+)</a>`).FindStringSubmatch(string(tmpl))
+	if m == nil {
+		t.Fatal("page.tmpl has no skip link to #main-content")
+	}
+	if m[2] != "Skip to main content" {
+		t.Errorf("skip link text %q, want %q as on generated pages", m[2], "Skip to main content")
+	}
+	if !strings.Contains(string(css), "a."+m[1]+":focus") {
+		t.Errorf("css/site.css does not show a.%s when focused", m[1])
+	}
+	target := regexp.MustCompile(`<[a-z]+ id="main-content"[^>]*>`).FindString(string(tmpl))
+	if target == "" {
+		t.Fatal("page.tmpl has no #main-content target")
+	}
+	if !strings.Contains(target, `tabindex="-1"`) {
+		t.Errorf("the skip link's target %s cannot take focus: add tabindex=\"-1\"", target)
+	}
+}
