@@ -8,7 +8,7 @@
     <link rel="alternate" type="text/markdown" href="about.md">
 </head>
 <body>
-<a href="#main-content" class="visually-hidden">skip to main content</a>
+<a href="#main-content" class="visually-hidden">Skip to main content</a>
 <nav>
 <ul>
     <li><a href="index.html">Home</a></li>
@@ -21,27 +21,25 @@
     <li><a href="https://github.com/rsdoiel/AntennaApp">Code Repository</a></li>
 </ul>
 </nav>
-<section id="main-content">
+<section id="main-content" tabindex="-1">
 <h1 id="about-this-software">About this software</h1>
-<h2 id="antennaapp-0.2.2">antennaApp 0.2.2</h2>
+<h2 id="antennaapp-0.2.3">antennaApp 0.2.3</h2>
 <ul>
-<li>Fixed: a post’s previous and next now follow BonBon’s rule at the
-ends (antennaApp DR-0040): the oldest post’s previous is the newest and
-the newest post’s next is the oldest, as in BonBon and cmarkbrowser. The
-HTML of the oldest and newest post changes on the next generate; one
-post has none, two point at each other. Pages, collections and declared
-sequences are unchanged</li>
-<li>Changed: harvest fetches through markdownweb’s fetch package
-(v0.0.4, markdownweb DR-0002): a 429 or 503 with a Retry-After of up to
-two minutes is waited out and tried once more, a longer one is
-unavailable (69), and a feed or table of contents over 32 MiB is a data
-error (65). antenna keeps its pause, User-Agent, redirects and exit
-classes, and still does not read robots.txt. userAgent in antenna.yaml
-is documented</li>
-<li>Changed: front matter, macros and includes come from
-github.com/rsdoiel/frontmatter v0.0.1. A dotted key reaches into a
-nested table ({{page.source.title}}) and a leading UTF-8 byte-order mark
-in a source file is skipped</li>
+<li>Added: loops, a table of contents per folder, and a curated root
+order (antennaApp DR-0042). A directory entry in <code>sequences</code>
+writes its own <code>.well-known/toc.opml</code>, included from the root
+outline; a list file orders the loop of its folder; HTML arrows follow
+the same order and wrap, and collection pages get previous and next. New
+<code>validate</code> findings: toc-member-unpublished,
+toc-folder-stale, toc-stale. A directory entry now includes the folder’s
+index and everything below it</li>
+<li>Added: <code>antenna validate</code> check link-fragment (warning)
+for a link to a heading that does not exist</li>
+<li>Fixed: a post’s keywords become feed categories (#29); an empty
+pages collection writes no pages.html; the docs skip link reads “Skip to
+main content” and takes focus (#27)</li>
+<li>Documented: every generated HTML page declares its Markdown
+alternate (#30)</li>
 <li>Needs Go 1.27.4</li>
 </ul>
 <h2 id="authors">Authors</h2>

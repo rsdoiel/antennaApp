@@ -38,7 +38,7 @@ authors:
 
 
 repository_code: https://github.com/rsdoiel/antennaApp
-version: 0.2.2
+version: 0.2.3
 license_url: https://www.gnu.org/licenses/agpl-3.0.en.html
 
 programming_language:
@@ -50,17 +50,18 @@ keywords:
   - Linkblog
   - website generator
 
-date_released: 2026-11-26
+date_released: 2026-12-06
 ---
 
 About this software
 ===================
 
-## antennaApp 0.2.2
+## antennaApp 0.2.3
 
-- Fixed: a post's previous and next now follow BonBon's rule at the ends (antennaApp DR-0040): the oldest post's previous is the newest and the newest post's next is the oldest, as in BonBon and cmarkbrowser. The HTML of the oldest and newest post changes on the next generate; one post has none, two point at each other. Pages, collections and declared sequences are unchanged
-- Changed: harvest fetches through markdownweb's fetch package (v0.0.4, markdownweb DR-0002): a 429 or 503 with a Retry-After of up to two minutes is waited out and tried once more, a longer one is unavailable (69), and a feed or table of contents over 32 MiB is a data error (65). antenna keeps its pause, User-Agent, redirects and exit classes, and still does not read robots.txt. userAgent in antenna.yaml is documented
-- Changed: front matter, macros and includes come from github.com/rsdoiel/frontmatter v0.0.1. A dotted key reaches into a nested table ({{page.source.title}}) and a leading UTF-8 byte-order mark in a source file is skipped
+- Added: loops, a table of contents per folder, and a curated root order (antennaApp DR-0042). A directory entry in `sequences` writes its own `.well-known/toc.opml`, included from the root outline; a list file orders the loop of its folder; HTML arrows follow the same order and wrap, and collection pages get previous and next. New `validate` findings: toc-member-unpublished, toc-folder-stale, toc-stale. A directory entry now includes the folder's index and everything below it
+- Added: `antenna validate` check link-fragment (warning) for a link to a heading that does not exist
+- Fixed: a post's keywords become feed categories (#29); an empty pages collection writes no pages.html; the docs skip link reads "Skip to main content" and takes focus (#27)
+- Documented: every generated HTML page declares its Markdown alternate (#30)
 - Needs Go 1.27.4
 
 ## Authors

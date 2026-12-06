@@ -1,6 +1,6 @@
-%antenna(7) user manual | version 0.2.2 8454e0e
+%antenna(7) user manual | version 0.2.3 6ac8ef5
 % R. S. Doiel
-% 2026-11-26
+% 2026-12-06
 
 # NAME
 

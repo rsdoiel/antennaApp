@@ -8,7 +8,7 @@
     <link rel="alternate" type="text/markdown" href="CHANGES.md">
 </head>
 <body>
-<a href="#main-content" class="visually-hidden">skip to main content</a>
+<a href="#main-content" class="visually-hidden">Skip to main content</a>
 <nav>
 <ul>
     <li><a href="index.html">Home</a></li>
@@ -21,16 +21,86 @@
     <li><a href="https://github.com/rsdoiel/AntennaApp">Code Repository</a></li>
 </ul>
 </nav>
-<section id="main-content">
+<section id="main-content" tabindex="-1">
 <h1 id="changes">Changes</h1>
-<h2 id="unreleased">Unreleased</h2>
+<h2 id="v0.2.3-2026-12-06">v0.2.3 — 2026-12-06</h2>
 <ul>
 <li><code>antenna validate</code>: new check <code>link-fragment</code>
 (warning). A link to <code>#heading</code>, or to
 <code>other.md#heading</code>, is checked against the headings of that
 Markdown file, using markdownweb’s <code>slug</code> package for the
-fragment rule. markdownweb is pinned at a commit after v0.0.5 until its
-next release.</li>
+fragment rule. markdownweb is v0.0.12 in <code>go.mod</code>.</li>
+<li>Fixed: a pages collection with no item to show no longer writes an
+empty <code>pages.html</code>, and one left by an earlier run is
+removed, as an aggregate collection’s items page already was (DR-0034
+5). <code>pages.xml</code> is written as before.</li>
+<li>Fixed (issue #29): a post’s <code>keywords</code> are written to the
+feed as <code>&lt;category&gt;</code> elements, merged with its
+<code>categories</code> (<code>categories</code> first, then the
+keywords not already there, compared without regard to case). Before,
+only <code>categories</code> reached the feed although the help
+documents <code>keywords</code> as the list of tags. A post stored
+earlier gets its categories the next time it is posted.</li>
+<li>Fixed: the documentation site’s skip link reads “Skip to main
+content” and its target takes focus (<code>tabindex="-1"</code>), as on
+generated pages.</li>
+<li>Documented (issue #30): every HTML page antenna generates declares
+its Markdown alternate, the right file for each page, so a Markdown
+reader given an HTML address finds the Markdown. A theme needs no line
+for it (<code>antenna help markdown-web</code>). The page of the pages
+collection (unless <code>markdownItems: true</code>) and the page of a
+page-index collection have no Markdown rendering and declare none.</li>
+</ul>
+<h3
+id="added-loops-a-table-of-contents-per-folder-and-a-curated-root-order-antennaapp-dr-0042">Added:
+loops, a table of contents per folder, and a curated root order
+(antennaApp DR-0042)</h3>
+<p>BonBon draws a page’s arrows from the table of contents, and a page
+under a folder that has its own <code>toc.opml</code>, included from the
+root’s, steps through that outline alone. antenna now writes those
+outlines from the <code>sequences</code> setting of
+<code>antenna.yaml</code>.</p>
+<ul>
+<li>A directory entry (<code>path: blog/</code>,
+<code>order: date</code>) is a closed loop. <code>generate</code> writes
+<code>blog/.well-known/toc.opml</code> with every page, post and
+collection items page under the folder, in the entry’s order, and lists
+one include for it in the root outline after the groups. The longest
+path claims a document, so nested folders work; a shallower folder is
+listed before a deeper one because BonBon takes the last matching
+include. The folder’s own <code>index</code> is a stop. Name order
+ignores case.</li>
+<li>A list file (a path ending in <code>.md</code>) orders the loop of
+the folder it sits in: its own page, then the documents it links in that
+folder, in document order, then the rest of the folder. A list file in
+the root folder orders the root outline as one run, then the rest
+alphabetically; the <code>STEM_items.md</code> page of a collection is a
+member. On the antenna site <code>sequences: [{path: index.md}]</code>
+makes <code>toc.opml</code> follow <code>index.md</code>, which is what
+BonBon’s arrows read. A list file in a folder with no entry makes that
+folder’s loop when it links a document there.</li>
+<li>The HTML arrows follow the same order and wrap at the ends.
+Collection pages (<code>STEM_items.html</code>) get previous and next in
+the head and the page; they had none. The generated Markdown copy of a
+member has no <code>urlPrev</code> or <code>urlNext</code> (the outline
+gives them); a post that a list file in another folder places in a
+series keeps that series’ neighbours (DR-0026). A collection’s page is a
+stop once its <code>STEM_items.md</code> exists, so a new collection’s
+arrows appear on the second <code>generate</code>.</li>
+<li>Configuration errors (exit 78): a directory entry on a
+<code>subsites</code> folder, and a path that leaves the site. New
+<code>validate</code> findings: <code>toc-member-unpublished</code>,
+<code>toc-folder-stale</code> and, for a loop’s outline,
+<code>toc-stale</code>. <code>sequence-empty</code> and
+<code>sequence-overlap</code> now judge a directory entry by its loop.
+antenna marks the outlines it writes for loops with
+<code>&lt;generator&gt;antenna&lt;/generator&gt;</code> and never
+deletes one.</li>
+<li>Changed (DR-0026 amended): a directory entry now includes the
+folder’s <code>index</code> and everything below it, and its ends wrap;
+before it held only the files directly in the folder, without
+<code>index.md</code>, and did not wrap. A site with no
+<code>sequences</code> writes the same files as before.</li>
 </ul>
 <h2 id="v0.2.2-2026-11-26">v0.2.2 — 2026-11-26</h2>
 <h3 id="changed-markdownweb-is-v0.0.4">Changed: markdownweb is

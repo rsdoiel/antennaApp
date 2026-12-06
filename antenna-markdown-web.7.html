@@ -8,7 +8,7 @@
     <link rel="alternate" type="text/markdown" href="antenna-markdown-web.7.md">
 </head>
 <body>
-<a href="#main-content" class="visually-hidden">skip to main content</a>
+<a href="#main-content" class="visually-hidden">Skip to main content</a>
 <nav>
 <ul>
     <li><a href="index.html">Home</a></li>
@@ -21,7 +21,7 @@
     <li><a href="https://github.com/rsdoiel/AntennaApp">Code Repository</a></li>
 </ul>
 </nav>
-<section id="main-content">
+<section id="main-content" tabindex="-1">
 <h1 id="name">NAME</h1>
 <p>markdown-web</p>
 <h1 id="description">DESCRIPTION</h1>
@@ -46,6 +46,22 @@ collection, and becomes the collection’s items page.</p>
 <p>A site written before this can have many links to .html pages.
 antenna validate finds them (link-html) and antenna migrate-links
 rewrites them to .md, as a dry run first.</p>
+<h1 id="from-an-html-address-to-its-markdown">FROM AN HTML ADDRESS TO
+ITS MARKDOWN</h1>
+<p>Someone who is given the address of an HTML page can still reach its
+Markdown: a Markdown reader follows
+<link rel="alternate" type="text/markdown"> in the page’s head. antenna
+writes that link in every HTML page it generates, naming the right file
+for each: a page’s Markdown copy beside it, a post’s .md file, a
+collection’s STEM_items.md. Nothing is needed in the generator YAML (the
+theme). Its link list is copied into every page, so a Markdown alternate
+written there would name the same file for all of them; validate warns
+about it.</p>
+<p>A site generated before this existed needs only a new generate, not a
+changed theme. A page that has no Markdown rendering declares none: the
+page of the pages collection unless markdownItems: true is set for it,
+the page of a collection in page-index mode, and any page you wrote as
+HTML by hand.</p>
 <h1 id="what-generate-publishes">WHAT GENERATE PUBLISHES</h1>
 <p>(see: antenna help generate)</p>
 <ul>
@@ -65,9 +81,12 @@ Only the root site of a host needs them; BonBon reads one level.</li>
 antenna.yaml has a key (see WHAT IS NOT DONE).</li>
 <li>Previous and next links on posts, taken from that table of contents
 (the older post and the newer one; the oldest and newest wrap to each
-other), and on the pages and posts of a sequence named in the sequences
-setting of antenna.yaml, unless the document sets urlPrev and urlNext
-itself. A page in no sequence gets none.</li>
+other), and on the pages, posts and collection items pages of a loop
+named in the sequences setting of antenna.yaml, in the loop’s order and
+wrapping at its ends, unless the document sets urlPrev and urlNext
+itself. A page in no loop gets none.</li>
+<li>For each directory entry of sequences, the folder’s own table of
+contents, FOLDER/.well-known/toc.opml, included from the root’s.</li>
 <li>The same files, byte for byte, when nothing changed: generate
 rewrites a file only when its content changes, so a repository kept in
 git shows only real changes.</li>

@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## v0.2.3 — 2026-12-06
 
 - `antenna validate`: new check `link-fragment` (warning). A link to `#heading`, or to `other.md#heading`, is checked against the headings of that Markdown file, using markdownweb's `slug` package for the fragment rule. markdownweb is v0.0.12 in `go.mod`.
 - Fixed: a pages collection with no item to show no longer writes an empty `pages.html`, and one left by an earlier run is removed, as an aggregate collection's items page already was (DR-0034 5). `pages.xml` is written as before.
