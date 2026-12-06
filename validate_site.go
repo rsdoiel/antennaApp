@@ -18,14 +18,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package antennaApp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"gopkg.in/yaml.v3"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 )
@@ -100,7 +104,7 @@ func (v *validator) checkTOC(htdocs string) {
 			}
 		}
 	}
-	data, _, state, _, err := v.cfg.buildTOC(warnf)
+	data, folders, state, _, err := v.cfg.buildTOC(warnf)
 	if err != nil {
 		return
 	}
@@ -120,6 +124,51 @@ func (v *validator) checkTOC(htdocs string) {
 			v.add("toc-stale", SeverityWarning, tocFile, 0, "the site lists nothing now, so generate removes this table of contents; run antenna generate")
 		}
 	}
+	v.checkLoopOutlines(htdocs, folders)
+}
+
+// checkLoopOutlines compares the outline of each loop (DR-0042) with the file
+// in htdocs, and reports an outline antenna wrote for a loop that is not
+// declared now. It never deletes anything.
+func (v *validator) checkLoopOutlines(htdocs string, folders map[string][]byte) {
+	names := make([]string, 0, len(folders))
+	for name := range folders {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		existing, err := os.ReadFile(filepath.Join(htdocs, filepath.FromSlash(name)))
+		switch {
+		case err != nil:
+			v.add("toc-stale", SeverityWarning, name, 0, "this loop's table of contents is missing; run antenna generate")
+		case string(stripStamps(existing, tocStamps)) != string(stripStamps(folders[name], tocStamps)):
+			v.add("toc-stale", SeverityWarning, name, 0, "this loop's table of contents is out of date; run antenna generate")
+		}
+	}
+	root := filepath.Join(htdocs, ".well-known")
+	_ = filepath.WalkDir(htdocs, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || !d.IsDir() {
+			return nil
+		}
+		if n := d.Name(); n == ".git" || n == "node_modules" {
+			return filepath.SkipDir
+		}
+		if d.Name() != ".well-known" {
+			return nil
+		}
+		if p != root {
+			rel, err := filepath.Rel(htdocs, filepath.Join(p, "toc.opml"))
+			if err == nil {
+				name := filepath.ToSlash(rel)
+				if _, expected := folders[name]; !expected {
+					if b, err := os.ReadFile(filepath.Join(p, "toc.opml")); err == nil && bytes.Contains(b, []byte("<generator>"+loopGenerator+"</generator>")) {
+						v.add("toc-folder-stale", SeverityWarning, name, 0, "antenna wrote this outline for a loop that sequences no longer declares; delete it, or declare the loop again")
+					}
+				}
+			}
+		}
+		return filepath.SkipDir
+	})
 }
 
 // toString returns a printable form of a warning argument.
@@ -308,8 +357,32 @@ func (v *validator) checkSequences(htdocs string) {
 	pages := v.cfg.tocPages(htdocs, quiet, tally)
 	posts := v.cfg.tocPosts(htdocs, quiet, tally)
 	cfgFile := filepath.ToSlash(v.cfgName)
+	stops := map[string]bool{}
+	collections := v.cfg.tocCollections(htdocs)
+	for _, e := range append(append(append([]tocEntry{}, pages...), posts...), collections...) {
+		stops[e.md] = true
+	}
+	// A directory entry is a loop holding everything under its folder, so it is
+	// judged by the loop, not by DR-0026's direct children (DR-0042).
+	inLoop := map[string]int{}
+	for _, l := range v.cfg.claimLoops(htdocs, [][]tocEntry{pages, collections, posts}).loops {
+		inLoop[l.folder] = len(l.entries)
+	}
 	for _, info := range v.cfg.sequenceMembers(htdocs, append(append([]tocEntry{}, pages...), posts...)) {
 		p := info.Sequence.Path
+		if info.Exists && !info.Sequence.isDir() {
+			// A link a tour cannot step to (DR-0042 7).
+			listPath := path.Clean(strings.TrimPrefix(p, "/"))
+			for _, md := range listFileLinks(htdocs, listPath) {
+				switch {
+				case stops[md]:
+				case !published(htdocs, md):
+					v.add("toc-member-unpublished", SeverityWarning, listPath, 0, "it links %s, which is not published, so the tour passes over it", md)
+				default:
+					v.add("toc-member-unpublished", SeverityWarning, listPath, 0, "it links %s, which is published but is not a page, post or collection items file antenna lists, so the tour passes over it", md)
+				}
+			}
+		}
 		switch {
 		case !info.Exists:
 			what := "a published list file"
@@ -317,10 +390,14 @@ func (v *validator) checkSequences(htdocs string) {
 				what = "a directory"
 			}
 			v.add("sequence-path-missing", SeverityWarning, cfgFile, 0, "the sequence path %s is not there; it should be %s under %s", p, what, htdocs)
-		case len(info.Members) == 0 && len(info.Overlaps) == 0:
+		case info.Sequence.isDir() && inLoop[path.Clean(strings.TrimPrefix(p, "/"))+"/"] == 0,
+			!info.Sequence.isDir() && len(info.Members) == 0 && len(info.Overlaps) == 0:
 			v.add("sequence-empty", SeverityInfo, cfgFile, 0, "the sequence %s has no members", p)
 		}
 		for _, o := range info.Overlaps {
+			if info.Sequence.isDir() || strings.HasSuffix(o.First, "/") {
+				continue // a folder is a loop; a list file's series wins over it (DR-0042 5)
+			}
 			v.add("sequence-overlap", SeverityInfo, cfgFile, 0,
 				"%s is in the sequences %s and %s; it takes the neighbours from %s", o.MD, o.First, p, o.First)
 		}

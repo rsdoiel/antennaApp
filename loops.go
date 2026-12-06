@@ -27,6 +27,10 @@ import (
 	"github.com/rsdoiel/opml"
 )
 
+// loopGenerator marks an outline antenna wrote for a loop, so validate can tell
+// a stale one from an outline someone else wrote (DR-0042 7).
+const loopGenerator = "antenna"
+
 // loopFolder is the closed loop of one directory entry in sequences (DR-0042):
 // the documents under a folder, in the entry's order. BonBon gives every page
 // under a folder that has its own outline, included from the root's, the arrows
@@ -280,6 +284,7 @@ func nameBefore(a, b string) bool {
 func loopOutline(base string, loop loopFolder) ([]byte, error) {
 	o := opml.New()
 	o.Head.Title = tocTitle(base) + "/" + loop.label()
+	o.Head.Generator = loopGenerator
 	o.Head.Modified = rssDate(clock())
 	o.Body.Outline = nil
 	for _, e := range loop.entries {

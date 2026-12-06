@@ -70,6 +70,19 @@ func (cfg *AppConfig) validateSequences() error {
 			return fmt.Errorf("sequences entry %d: order %q must be name, date or date-desc", i+1, s.Order)
 		}
 		clean := path.Clean(strings.TrimPrefix(filepath.ToSlash(p), "/"))
+		if clean == ".." || strings.HasPrefix(clean, "../") {
+			return fmt.Errorf("sequences entry %d: path %q leaves the site", i+1, p)
+		}
+		if s.isDir() {
+			// A sub-site has its own table of contents, included from this one
+			// (DR-0015), so a folder cannot also be a loop (DR-0042 7).
+			folder := strings.TrimRight(strings.TrimSpace(cfg.BaseURL), "/") + "/" + clean
+			for _, sub := range cfg.Subsites {
+				if cfg.BaseURL != "" && clean != "." && sub.root() == folder {
+					return fmt.Errorf("sequences entry %d: the folder %s is also the sub-site %s, which has its own table of contents", i+1, p, sub.root())
+				}
+			}
+		}
 		if seen[clean] {
 			return fmt.Errorf("sequences entry %d: path %q is listed twice", i+1, p)
 		}
@@ -198,6 +211,19 @@ func markdownDate(htdocs string, e tocEntry) time.Time {
 // listFileMembers are the site-local links in a list file's body to published
 // Markdown, in document order, once each, without the list file itself.
 func listFileMembers(htdocs, listPath string) []string {
+	var out []string
+	for _, md := range listFileLinks(htdocs, listPath) {
+		if published(htdocs, md) {
+			out = append(out, md)
+		}
+	}
+	return out
+}
+
+// listFileLinks are the site-local links in a list file's body to Markdown
+// paths, published or not, in document order, once each, without the list file
+// itself. validate reports the ones that are not stops (DR-0042 7).
+func listFileLinks(htdocs, listPath string) []string {
 	raw, err := os.ReadFile(filepath.Join(htdocs, filepath.FromSlash(listPath)))
 	if err != nil {
 		return nil
@@ -225,7 +251,7 @@ func listFileMembers(htdocs, listPath string) []string {
 		} else {
 			md = path.Join(path.Dir(listPath), u.Path)
 		}
-		if md == ".." || strings.HasPrefix(md, "../") || seen[md] || mdweb.MarkdownPath(md) != md || !published(htdocs, md) {
+		if md == ".." || strings.HasPrefix(md, "../") || seen[md] || mdweb.MarkdownPath(md) != md {
 			return ast.WalkContinue, nil
 		}
 		seen[md] = true
