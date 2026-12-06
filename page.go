@@ -224,6 +224,9 @@ func (cfg *AppConfig) writeMarkdownCopies(fName string, mds []string, eout io.Wr
 	var nb tocNeighbours
 	if len(mds) > 0 && cfg.tocNav != nil {
 		nb = cfg.tocNav[mdweb.MarkdownPath(mds[0])]
+		if nb.fromLoop {
+			nb = tocNeighbours{} // the outline gives BonBon these (DR-0042 6)
+		}
 	}
 	for _, o := range mds {
 		text := cfg.deriveFrontMatter(expanded, nb, o)

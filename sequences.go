@@ -236,11 +236,15 @@ func listFileMembers(htdocs, listPath string) []string {
 }
 
 // sequenceNeighbours turns the members of every sequence into previous and
-// next, by the Markdown path of each member (DR-0026 4, 5).
-func (cfg *AppConfig) sequenceNeighbours(htdocs string, listed []tocEntry) tocNav {
+// next, by the Markdown path of each member (DR-0026 4, 5). skip, when given,
+// leaves out a member a loop already places (DR-0042 5).
+func (cfg *AppConfig) sequenceNeighbours(htdocs string, listed []tocEntry, skip func(info sequenceInfo, md string) bool) tocNav {
 	nav := tocNav{}
 	for _, info := range cfg.sequenceMembers(htdocs, listed) {
 		for i, md := range info.Members {
+			if skip != nil && skip(info, md) {
+				continue
+			}
 			var n tocNeighbours
 			if i > 0 {
 				n.prev = info.Members[i-1]

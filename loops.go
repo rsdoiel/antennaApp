@@ -48,9 +48,10 @@ func (l loopFolder) label() string { return strings.TrimSuffix(l.folder, "/") }
 // loopPlan is how the listed documents divide between the directory loops and
 // the root outline (DR-0042).
 type loopPlan struct {
-	loops       []loopFolder // in the order the root lists their includes
-	rest        [][]tocEntry // each group, without what a loop claimed or a root list file placed
-	rootMembers []tocEntry   // the documents a list file in the root folder places, in its order
+	loops       []loopFolder      // in the order the root lists their includes
+	rest        [][]tocEntry      // each group, without what a loop claimed or a root list file placed
+	rootMembers []tocEntry        // the documents a list file in the root folder places, in its order
+	owner       map[string]string // each document a loop holds or a root list file places -> its folder ("" for the root)
 }
 
 /** claimLoops divides the listed documents between the loops and the root
@@ -218,7 +219,16 @@ func (cfg *AppConfig) claimLoops(htdocs string, groups [][]tocEntry) loopPlan {
 			rest[i] = keep
 		}
 	}
-	return loopPlan{loops: out, rest: rest, rootMembers: placed}
+	owner := map[string]string{}
+	for _, l := range out {
+		for _, e := range l.entries {
+			owner[e.md] = l.folder
+		}
+	}
+	for _, e := range placed {
+		owner[e.md] = ""
+	}
+	return loopPlan{loops: out, rest: rest, rootMembers: placed, owner: owner}
 }
 
 // sortLoop puts a loop's entries in the entry's order; ties by path. Name order
@@ -285,4 +295,70 @@ func loopOutline(base string, loop loopFolder) ([]byte, error) {
 // loopInclude is the root outline's include for a loop.
 func loopInclude(base string, loop loopFolder) *opml.Outline {
 	return &opml.Outline{Type: "include", Text: loop.label(), URL: tocAddress(base, loop.outlinePath())}
+}
+
+/** loopNeighbours works out the previous and next of every document a loop
+ * holds, and of every document a root list file places (DR-0042 6): the arrows
+ * antenna writes into its HTML agree with the outline BonBon reads.
+ *
+ * A loop is closed: its last document's next is its first, and its first
+ * document's previous is its last; a loop of one has none. The root is a tour,
+ * not a loop: what the root list file places, then the rest of the root
+ * outline (the pages and collections it does not place, alphabetically, then
+ * the posts, oldest first), then every loop's documents in the order of the
+ * includes, and it wraps at the end. Only the documents the root list file
+ * places get arrows from it; the others are pages, which have none (DR-0025 2).
+ *
+ * Parameters:
+ *   plan (loopPlan) — the loops and the root's list file members
+ *
+ * Returns:
+ *   tocNav — the neighbours, each marked fromLoop
+ *
+ * Example:
+ *   nav := cfg.loopNeighbours(cfg.claimLoops(htdocs, groups))
+ */
+func (cfg *AppConfig) loopNeighbours(plan loopPlan) tocNav {
+	nav := tocNav{}
+	for _, l := range plan.loops {
+		n := len(l.entries)
+		for i, e := range l.entries {
+			nb := tocNeighbours{fromLoop: true}
+			if n > 1 {
+				nb.prev = l.entries[(i+n-1)%n].md
+				nb.next = l.entries[(i+1)%n].md
+			}
+			nav[e.md] = nb
+		}
+	}
+	if len(plan.rootMembers) == 0 {
+		return nav
+	}
+	var tour []string
+	for _, e := range plan.rootMembers {
+		tour = append(tour, e.md)
+	}
+	left := append(append([]tocEntry{}, plan.rest[0]...), plan.rest[1]...)
+	sort.SliceStable(left, func(i, j int) bool { return nameBefore(left[i].md, left[j].md) })
+	for _, e := range left {
+		tour = append(tour, e.md)
+	}
+	for i := len(plan.rest[2]) - 1; i >= 0; i-- { // held newest first, listed oldest first
+		tour = append(tour, plan.rest[2][i].md)
+	}
+	for _, l := range plan.loops {
+		for _, e := range l.entries {
+			tour = append(tour, e.md)
+		}
+	}
+	n := len(tour)
+	for i := range plan.rootMembers {
+		nb := tocNeighbours{fromLoop: true}
+		if n > 1 {
+			nb.prev = tour[(i+n-1)%n]
+			nb.next = tour[(i+1)%n]
+		}
+		nav[tour[i]] = nb
+	}
+	return nav
 }

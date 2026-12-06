@@ -142,13 +142,18 @@ func dirSite(t *testing.T, order string) (htdocs string) {
 	return htdocs
 }
 
+// A directory entry is a loop (DR-0042, which amends DR-0026 2 and 4): the
+// folder's index is a stop of it, and the ends wrap.
 func TestSequenceDirectoryOrders(t *testing.T) {
 	for order, want := range map[string]map[string][2]string{
-		"": {"docs/a.html": {"", "b.html"}, "docs/b.html": {"a.html", "c.html"}, "docs/c.html": {"b.html", ""}},
-		"date": { // b (Jan), c (Feb), a (Mar)
-			"docs/b.html": {"", "c.html"}, "docs/c.html": {"b.html", "a.html"}, "docs/a.html": {"c.html", ""}},
-		"date-desc": { // a, c, b
-			"docs/a.html": {"", "c.html"}, "docs/c.html": {"a.html", "b.html"}, "docs/b.html": {"c.html", ""}},
+		"": {"docs/a.html": {"index.html", "b.html"}, "docs/b.html": {"a.html", "c.html"}, "docs/c.html": {"b.html", "index.html"},
+			"docs/index.html": {"c.html", "a.html"}},
+		"date": { // b (Jan), c (Feb), a (Mar), index (Apr)
+			"docs/b.html": {"index.html", "c.html"}, "docs/c.html": {"b.html", "a.html"}, "docs/a.html": {"c.html", "index.html"},
+			"docs/index.html": {"a.html", "b.html"}},
+		"date-desc": { // index, a, c, b
+			"docs/index.html": {"b.html", "a.html"}, "docs/a.html": {"index.html", "c.html"}, "docs/c.html": {"a.html", "b.html"},
+			"docs/b.html": {"c.html", "index.html"}},
 	} {
 		htdocs := dirSite(t, order)
 		for html, w := range want {
@@ -156,15 +161,17 @@ func TestSequenceDirectoryOrders(t *testing.T) {
 				t.Errorf("order %q %s: %v, want %v", order, html, got, w)
 			}
 		}
-		if got := arrows(t, htdocs, "docs/index.html"); got != [2]string{"", ""} {
-			t.Errorf("order %q: index.md is not a member: %v", order, got)
-		}
 	}
 }
 
 // The generated Markdown copy carries the keys; the source is not changed.
+// The sequence is a list file in another folder, so it is not a loop
+// (DR-0042 5): the loop's members have no keys in their copies (see
+// TestTheMarkdownCopyOfALoopMemberHasNoArrowKeys), a series member does.
 func TestTheMarkdownCopyOfAMemberCarriesTheKeysAndTheSourceIsUntouched(t *testing.T) {
-	htdocs := seqSite(t, "sequences:\n  - path: docs/\n")
+	htdocs := seqSite(t, "sequences:\n  - path: lists/s.md\n")
+	os.MkdirAll(filepath.Join(htdocs, "lists"), 0o775)
+	os.WriteFile(filepath.Join(htdocs, "lists/s.md"), []byte("[a](/docs/a.md)\n[b](/docs/b.md)\n[c](/docs/c.md)\n"), 0o664)
 	os.MkdirAll("docs", 0o775)
 	os.MkdirAll(filepath.Join(htdocs, "docs"), 0o775)
 	for _, n := range []string{"a", "b"} {

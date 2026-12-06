@@ -454,7 +454,13 @@ func openIfExists(dbName string) (*sql.DB, error) {
 
 // tocNeighbours are the Markdown pages before and after one in the outline, by
 // the rule of antennaApp DR-0013 5. "" means there is none.
-type tocNeighbours struct{ prev, next string }
+type tocNeighbours struct {
+	prev, next string
+	// fromLoop is true when the neighbours come from a loop of toc.opml
+	// (DR-0042 6): BonBon gives the page those arrows from the outline, so its
+	// generated Markdown copy carries no urlPrev or urlNext.
+	fromLoop bool
+}
 
 // tocNav maps a published Markdown page (site-relative, slash separated) to its
 // neighbours in the table of contents.
@@ -507,10 +513,32 @@ func (cfg *AppConfig) computeTOCNav() tocNav {
 	if tally.err("table of contents") != nil {
 		return nil
 	}
-	nav := buildTOCNav(posts)
-	// A document in a declared sequence takes that sequence's neighbours
-	// instead (DR-0026 5); a page in no sequence has none (DR-0025 2).
-	for md, n := range cfg.sequenceNeighbours(htdocs, append(append([]tocEntry{}, pages...), posts...)) {
+	collections := cfg.tocCollections(htdocs)
+	// The loops of toc.opml (DR-0042): what a directory entry or a list file
+	// orders gets arrows in that order, wrapping at the ends; the posts no loop
+	// claims keep the chronological ones (DR-0025, DR-0040).
+	plan := cfg.claimLoops(htdocs, [][]tocEntry{pages, collections, posts})
+	nav := buildTOCNav(plan.rest[2])
+	for md, n := range cfg.loopNeighbours(plan) {
+		nav[md] = n
+	}
+	// A document a list file places in a sequence of another folder (a series
+	// of posts) takes that sequence's neighbours instead (DR-0026 5, DR-0042 5);
+	// a page in no sequence has none (DR-0025 2).
+	skip := func(info sequenceInfo, md string) bool {
+		if info.Sequence.isDir() {
+			return true // a directory entry is a loop now
+		}
+		folder := path.Dir(path.Clean(strings.TrimPrefix(info.Sequence.Path, "/")))
+		if folder == "." {
+			folder = ""
+		} else {
+			folder += "/"
+		}
+		owner, ok := plan.owner[md]
+		return ok && owner == folder
+	}
+	for md, n := range cfg.sequenceNeighbours(htdocs, append(append([]tocEntry{}, pages...), posts...), skip) {
 		nav[md] = n
 	}
 	return nav
