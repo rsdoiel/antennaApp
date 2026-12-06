@@ -45,37 +45,88 @@ func (l loopFolder) outlinePath() string {
 // label names the loop's include in the root outline: the folder.
 func (l loopFolder) label() string { return strings.TrimSuffix(l.folder, "/") }
 
-/** claimLoops gives each listed document to the directory entry of sequences
- * with the longest path that contains it (DR-0042 2) and returns the loops, in
- * the order the root outline must list their includes, and what no loop
- * claimed. BonBon takes the last include whose folder is a prefix of a page's
- * address, not the longest, so a folder that is a prefix of another is listed
- * before it whatever order antenna.yaml gives them; unrelated folders keep the
- * configured order. An entry for the site root ("/") and a list file are not
- * loops here, and a directory with no listed document makes no loop.
+// loopPlan is how the listed documents divide between the directory loops and
+// the root outline (DR-0042).
+type loopPlan struct {
+	loops       []loopFolder // in the order the root lists their includes
+	rest        [][]tocEntry // each group, without what a loop claimed or a root list file placed
+	rootMembers []tocEntry   // the documents a list file in the root folder places, in its order
+}
+
+/** claimLoops divides the listed documents between the loops and the root
+ * (DR-0042 1 to 4).
+ *
+ * A directory entry of sequences makes a loop of its folder. A list file makes
+ * a loop of the folder it sits in when it links at least one listed document
+ * in that folder, unless the folder already has one; a list file in the root
+ * folder orders the root outline instead. Each document goes to the loop with
+ * the longest path that contains it. In a loop, the documents the folder's
+ * list files link come first, in document order (the list files in the order
+ * of antenna.yaml, each document once), then the rest in the entry's order
+ * (name, date or date-desc; name by default). A link to a document outside the
+ * folder, or one the outline does not list, is not a member.
+ *
+ * BonBon takes the last include whose folder is a prefix of a page's address,
+ * not the longest, so a folder that is a prefix of another is listed before it
+ * whatever order antenna.yaml gives them; unrelated folders keep the
+ * configured order. An entry for the site root ("/") makes no loop, and a
+ * folder with no listed document makes none.
  *
  * Parameters:
- *   htdocs (string)       — the directory the site is published in, to read dates
+ *   htdocs (string)       — the directory the site is published in
  *   groups ([][]tocEntry) — the listed documents, one slice per group
  *
  * Returns:
- *   []loopFolder  — the loops with their entries in each loop's order
- *   [][]tocEntry  — groups, each without the documents a loop claimed
+ *   loopPlan — the loops, what is left for the root, and the root list file's
+ *   members
  *
  * Example:
- *   loops, rest := cfg.claimLoops(htdocs, [][]tocEntry{pages, collections, posts})
+ *   plan := cfg.claimLoops(htdocs, [][]tocEntry{pages, collections, posts})
  */
-func (cfg *AppConfig) claimLoops(htdocs string, groups [][]tocEntry) ([]loopFolder, [][]tocEntry) {
+func (cfg *AppConfig) claimLoops(htdocs string, groups [][]tocEntry) loopPlan {
+	type listFile struct {
+		folder  string // "series/", or "" for the root
+		members []string
+	}
 	var loops []*loopFolder
+	byFolder := map[string]*loopFolder{}
+	var lists []listFile
+	addLoop := func(folder, order string) {
+		if byFolder[folder] != nil {
+			return
+		}
+		l := &loopFolder{folder: folder, order: order}
+		byFolder[folder] = l
+		loops = append(loops, l)
+	}
+	listed := map[string]bool{}
+	for _, g := range groups {
+		for _, e := range g {
+			listed[e.md] = true
+		}
+	}
 	for _, seq := range cfg.Sequences {
-		if !seq.isDir() {
+		clean := path.Clean(strings.TrimPrefix(strings.TrimSpace(seq.Path), "/"))
+		if seq.isDir() {
+			if clean != "." && clean != "" {
+				addLoop(clean+"/", seq.Order)
+			}
 			continue
 		}
-		folder := path.Clean(strings.TrimPrefix(strings.TrimSpace(seq.Path), "/"))
-		if folder == "." || folder == "" {
-			continue // the site root is not a folder loop
+		folder := path.Dir(clean)
+		lf := listFile{folder: ""}
+		if folder != "." {
+			lf.folder = folder + "/"
 		}
-		loops = append(loops, &loopFolder{folder: folder + "/", order: seq.Order})
+		for _, md := range listFileMembers(htdocs, clean) {
+			if listed[md] && strings.HasPrefix(md, lf.folder) {
+				lf.members = append(lf.members, md)
+			}
+		}
+		lists = append(lists, lf)
+		if lf.folder != "" && len(lf.members) > 0 {
+			addLoop(lf.folder, "")
+		}
 	}
 	rest := make([][]tocEntry, len(groups))
 	for i, g := range groups {
@@ -93,12 +144,40 @@ func (cfg *AppConfig) claimLoops(htdocs string, groups [][]tocEntry) ([]loopFold
 			best.entries = append(best.entries, e)
 		}
 	}
+	// membersOf are the documents of pool the folder's list files link, in order.
+	membersOf := func(folder string, pool []tocEntry) (placed, left []tocEntry) {
+		byMD := map[string]tocEntry{}
+		for _, e := range pool {
+			byMD[e.md] = e
+		}
+		done := map[string]bool{}
+		for _, lf := range lists {
+			if lf.folder != folder {
+				continue
+			}
+			for _, md := range lf.members {
+				if e, ok := byMD[md]; ok && !done[md] {
+					done[md] = true
+					placed = append(placed, e)
+				}
+			}
+		}
+		for _, e := range pool {
+			if !done[e.md] {
+				left = append(left, e)
+			}
+		}
+		return placed, left
+	}
 	var out []loopFolder
 	for _, l := range loops {
 		if len(l.entries) == 0 {
 			continue
 		}
+		placed, left := membersOf(l.folder, l.entries)
+		l.entries = left
 		sortLoop(htdocs, l)
+		l.entries = append(placed, l.entries...)
 		// A shallower folder goes before the first deeper one already listed.
 		at := len(out)
 		for i, o := range out {
@@ -111,10 +190,32 @@ func (cfg *AppConfig) claimLoops(htdocs string, groups [][]tocEntry) ([]loopFold
 		copy(out[at+1:], out[at:])
 		out[at] = *l
 	}
-	return out, rest
+	// The root list files place their documents ahead of the rest of the root.
+	var pool []tocEntry
+	for _, g := range rest {
+		pool = append(pool, g...)
+	}
+	placed, _ := membersOf("", pool)
+	if len(placed) > 0 {
+		gone := map[string]bool{}
+		for _, e := range placed {
+			gone[e.md] = true
+		}
+		for i, g := range rest {
+			var keep []tocEntry
+			for _, e := range g {
+				if !gone[e.md] {
+					keep = append(keep, e)
+				}
+			}
+			rest[i] = keep
+		}
+	}
+	return loopPlan{loops: out, rest: rest, rootMembers: placed}
 }
 
-// sortLoop puts a loop's entries in the entry's order; ties by path.
+// sortLoop puts a loop's entries in the entry's order; ties by path. Name order
+// ignores case.
 func sortLoop(htdocs string, l *loopFolder) {
 	when := map[string]int64{}
 	for _, e := range l.entries {
@@ -132,8 +233,16 @@ func sortLoop(htdocs string, l *loopFolder) {
 				return when[a.md] > when[b.md]
 			}
 		}
-		return a.md < b.md
+		return nameBefore(a.md, b.md)
 	})
+}
+
+// nameBefore is alphabetical order of two paths, ignoring case, then exact.
+func nameBefore(a, b string) bool {
+	if la, lb := strings.ToLower(a), strings.ToLower(b); la != lb {
+		return la < lb
+	}
+	return a < b
 }
 
 /** loopOutline renders a loop's own table of contents: a flat outline of its

@@ -187,17 +187,32 @@ func (cfg *AppConfig) buildTOC(warnf func(string, ...any)) ([]byte, map[string][
 	base := strings.TrimRight(cfg.BaseURL, "/")
 	// The documents a directory entry of sequences claims leave the root's
 	// groups for that folder's own outline (DR-0042 1, 2).
-	loops, rest := cfg.claimLoops(htdocs, [][]tocEntry{pages, collections, posts})
-	pages, collections, posts = rest[0], rest[1], rest[2]
+	plan := cfg.claimLoops(htdocs, [][]tocEntry{pages, collections, posts})
+	loops := plan.loops
+	pages, collections, posts = plan.rest[0], plan.rest[1], plan.rest[2]
 	o := opml.New()
 	o.Head.Title = tocTitle(base)
 	o.Head.Modified = rssDate(clock())
 	o.Body.Outline = nil
-	if len(pages) > 0 {
-		o.Body.Outline = append(o.Body.Outline, tocGroup("Pages", base, pages))
-	}
-	if len(collections) > 0 {
-		o.Body.Outline = append(o.Body.Outline, tocGroup("Collections", base, collections))
+	if len(plan.rootMembers) > 0 {
+		// A list file in the root folder gives the order (DR-0042 4): its
+		// documents first, then the rest, alphabetically, as one run, because
+		// BonBon reads only the order of the lines and groups would split it.
+		for _, e := range plan.rootMembers {
+			o.Body.Outline = append(o.Body.Outline, &opml.Outline{Text: e.text, URL: tocAddress(base, e.md)})
+		}
+		left := append(append([]tocEntry{}, pages...), collections...)
+		sort.SliceStable(left, func(i, j int) bool { return nameBefore(left[i].md, left[j].md) })
+		for _, e := range left {
+			o.Body.Outline = append(o.Body.Outline, &opml.Outline{Text: e.text, URL: tocAddress(base, e.md)})
+		}
+	} else {
+		if len(pages) > 0 {
+			o.Body.Outline = append(o.Body.Outline, tocGroup("Pages", base, pages))
+		}
+		if len(collections) > 0 {
+			o.Body.Outline = append(o.Body.Outline, tocGroup("Collections", base, collections))
+		}
 	}
 	if len(posts) > 0 {
 		o.Body.Outline = append(o.Body.Outline, tocPostsGroup(base, posts))

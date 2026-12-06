@@ -230,3 +230,159 @@ func TestFolderOutlinesAreStableAcrossRuns(t *testing.T) {
 		t.Error("a second run rewrote the folder outline")
 	}
 }
+
+// ---- Slice (c): a list file orders its own folder's loop (DR-0042 4) ----
+
+// listPage writes a list file: published under htdocs with the body given, and,
+// when asPage, also a page of the site so the outline lists it.
+func listPage(t *testing.T, htdocs, md, body string, asPage bool) {
+	t.Helper()
+	src := "---\ntitle: List " + md + "\n---\n" + body
+	p := filepath.Join(htdocs, filepath.FromSlash(md))
+	os.MkdirAll(filepath.Dir(p), 0o775)
+	if err := os.WriteFile(p, []byte(src), 0o664); err != nil {
+		t.Fatal(err)
+	}
+	if asPage {
+		os.MkdirAll(filepath.Dir(md), 0o775)
+		os.WriteFile(md, []byte(src), 0o664)
+		addPage(t, "pages.db", strings.TrimSuffix(md, ".md")+".html")
+	}
+}
+
+func rootURLs(root *opml.OPML) []string {
+	var out []string
+	var walk func(os []*opml.Outline)
+	walk = func(os []*opml.Outline) {
+		for _, o := range os {
+			if o.URL != "" && o.Type != "include" {
+				out = append(out, strings.TrimPrefix(o.URL, "https://example.org/"))
+			}
+			walk(o.Outline)
+		}
+	}
+	walk(root.Body.Outline)
+	return out
+}
+
+// A list file in the root folder orders the root outline: its members first,
+// in its order, collections included, then the rest in alphabetical order, and
+// the posts that no loop claims stay in their calendar group.
+func TestARootListFileOrdersTheRootOutline(t *testing.T) {
+	cfg, htdocs := tocSite(t)
+	listPage(t, htdocs, "index.md",
+		"* [News](news_items.md)\n* [Books](series/books.md)\n* [About](about.md)\n* [Elsewhere](https://elsewhere.example/)\n", true)
+	cfg.Sequences = []Sequence{{Path: "index.md"}}
+	var eout bytes.Buffer
+	if err := cfg.GenerateTOC(&eout); err != nil {
+		t.Fatalf("%s\n%s", err, eout.String())
+	}
+	root, _ := readTOC(t, htdocs)
+	got := rootURLs(root)
+	// posts come last, oldest first, as before
+	want := []string{
+		"news_items.md", "series/books.md", "about.md", // the list's order
+		"index.md", // a straggler: the list file itself
+		"blog/2025/12/25/old.md", "blog/2026/10/30/a.md", "blog/2026/11/02/b.md", "blog/2026/11/19/c.md",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("root order:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if find(root.Body.Outline, "Posts") == nil {
+		t.Errorf("the posts keep their group: %v", texts(root.Body.Outline))
+	}
+	if len(rootIncludes(root)) != 0 {
+		t.Errorf("a root list file makes no include: %v", rootIncludes(root))
+	}
+}
+
+// Stragglers are in alphabetical order, ignoring case, whatever kind they are.
+func TestRootStragglersAreAlphabetical(t *testing.T) {
+	cfg, htdocs := tocSite(t)
+	listPage(t, htdocs, "index.md", "[Books](series/books.md)\n", true)
+	cfg.Sequences = []Sequence{{Path: "index.md"}}
+	cfg.GenerateTOC(&bytes.Buffer{})
+	root, _ := readTOC(t, htdocs)
+	got := rootURLs(root)
+	want := []string{"series/books.md", "about.md", "index.md", "news_items.md"}
+	if strings.Join(got[:4], "\n") != strings.Join(want, "\n") {
+		t.Errorf("order %v, want it to start %v", got, want)
+	}
+}
+
+// A list file in a folder with no directory entry makes that folder's loop:
+// its members first, then the folder's other documents alphabetically. A
+// member that lies outside the folder stays where it was. Two list files in
+// one folder are read in the order antenna.yaml gives them, each member once.
+func TestAListFileInAFolderMakesThatFoldersLoop(t *testing.T) {
+	cfg, htdocs := tocSite(t)
+	for _, md := range []string{"series/a.md", "series/z.md"} {
+		addPage(t, "pages.db", strings.TrimSuffix(md, ".md")+".html")
+		os.WriteFile(md, []byte("# "+md+"\n"), 0o664)
+		publish(t, htdocs, md)
+	}
+	listPage(t, htdocs, "series/index.md", "[Z](z.md)\n[Books](/series/books.md)\n[About](/about.md)\n", true)
+	listPage(t, htdocs, "series/other.md", "[A](a.md)\n[Z again](z.md)\n", false)
+	cfg.Sequences = []Sequence{{Path: "series/index.md"}, {Path: "series/other.md"}}
+	var eout bytes.Buffer
+	if err := cfg.GenerateTOC(&eout); err != nil {
+		t.Fatalf("%s\n%s", err, eout.String())
+	}
+	got := readFolderTOC(t, htdocs, "series")
+	want := []string{"series/z.md", "series/books.md", "series/a.md", "series/index.md"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("series loop:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	root, _ := readTOC(t, htdocs)
+	if inc := rootIncludes(root); len(inc) != 1 || inc[0] != "https://example.org/series/.well-known/toc.opml" {
+		t.Errorf("root includes %v", inc)
+	}
+	rootGot := rootURLs(root)
+	if !strings.Contains(strings.Join(rootGot, " "), "about.md") {
+		t.Errorf("about.md lies outside series/ and stays in the root: %v", rootGot)
+	}
+	for _, u := range rootGot {
+		if strings.HasPrefix(u, "series/") {
+			t.Errorf("%s is in the series loop and should not be in the root", u)
+		}
+	}
+}
+
+// A list file inside a directory entry's folder orders that loop: its members
+// first, then the rest in the entry's order.
+func TestAListFileInsideADirectoryEntryOrdersItsLoop(t *testing.T) {
+	cfg, htdocs := tocSite(t)
+	listPage(t, htdocs, "blog/index.md", "[C](2026/11/19/c.md)\n[A](2026/10/30/a.md)\n", false)
+	cfg.Sequences = []Sequence{{Path: "blog/", Order: "date"}, {Path: "blog/index.md"}}
+	var eout bytes.Buffer
+	if err := cfg.GenerateTOC(&eout); err != nil {
+		t.Fatalf("%s\n%s", err, eout.String())
+	}
+	got := readFolderTOC(t, htdocs, "blog")
+	want := []string{
+		"blog/2026/11/19/c.md", "blog/2026/10/30/a.md", // the list
+		"blog/2025/12/25/old.md", "blog/2026/11/02/b.md", // the rest, by date
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("blog loop:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// A link the outline does not list (not published, or not Markdown) is not a
+// member; the rest are.
+func TestLinksThatAreNotListedAreNotMembers(t *testing.T) {
+	cfg, htdocs := tocSite(t)
+	listPage(t, htdocs, "index.md", "[Gone](gone.md)\n[News](news_items.md)\n[Pic](pic.png)\n", true)
+	cfg.Sequences = []Sequence{{Path: "index.md"}}
+	cfg.GenerateTOC(&bytes.Buffer{})
+	root, _ := readTOC(t, htdocs)
+	got := rootURLs(root)
+	if got[0] != "news_items.md" {
+		t.Errorf("order %v", got)
+	}
+	for _, u := range got {
+		if u == "gone.md" || u == "pic.png" {
+			t.Errorf("%s is not a member", u)
+		}
+	}
+}
