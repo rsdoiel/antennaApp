@@ -19,6 +19,7 @@ package antennaApp
 import (
 	"fmt"
 	"html"
+	"io"
 	"strings"
 )
 
@@ -161,4 +162,39 @@ func (doc *CommonMark) derivedNavigation() map[string]interface{} {
 		out["urlNext"] = relativeMarkdownPath(doc.NavFrom, nb.next)
 	}
 	return out
+}
+
+/** collectionPageNav returns urlPrev and urlNext for the aggregate page of
+ * collection, from the neighbours of its items file in the table of contents
+ * (DR-0042 6), or nil when it has none. The neighbours name Markdown files, as
+ * toc.opml does; they are made relative to the items file and rewritten to the
+ * HTML pages antenna renders for them, as a page's are. The Markdown itself is
+ * not read or written.
+ *
+ * Parameters:
+ *   collection (*Collection) — the collection whose page is being written
+ *   warn (io.Writer)         — receives warnings about an address left as written
+ *
+ * Returns:
+ *   map[string]interface{} — urlPrev and urlNext, each only when there is one
+ *
+ * Example:
+ *   gen.pageNav = cfg.collectionPageNav(collection, os.Stderr)
+ */
+func (cfg *AppConfig) collectionPageNav(collection *Collection, warn io.Writer) map[string]interface{} {
+	if cfg.tocNav == nil {
+		return nil
+	}
+	md := itemsMarkdownName(collection.File)
+	doc := &CommonMark{Nav: cfg.tocNav, NavFrom: md, Links: cfg.rewriterFor(md, warn)}
+	nav := map[string]interface{}{}
+	for k, v := range doc.htmlFrontMatter() {
+		if k == "urlPrev" || k == "urlNext" {
+			nav[k] = v
+		}
+	}
+	if len(nav) == 0 {
+		return nil
+	}
+	return nav
 }

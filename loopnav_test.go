@@ -132,3 +132,68 @@ func TestARootListFileGivesItsMembersArrows(t *testing.T) {
 		}
 	}
 }
+
+// collectionSite is a site with three collections (news, views, books), each
+// with one harvested item, and a list file index.md linking them in the order
+// views, books, news. It runs generate twice: a collection's items file is
+// what makes it a stop, and it exists only once generate has written it.
+func collectionSite(t *testing.T, sequences string) (htdocs string) {
+	t.Helper()
+	newWorkspace(t, true)
+	yaml := "base_url: https://example.org\nhtdocs: htdocs\ngenerator: page.yaml\ncollections:\n"
+	for _, c := range []string{"news", "views", "books"} {
+		yaml += "  - title: " + strings.ToUpper(c[:1]) + c[1:] + "\n    file: " + c + ".md\n    link: " + c + ".xml\n" +
+			"    description: The " + c + ".\n    generator: page.yaml\n    dbName: " + c + ".db\n"
+	}
+	yaml += sequences
+	if err := os.WriteFile("antenna.yaml", []byte(yaml), 0o664); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []string{"news", "views", "books"} {
+		if err := setupDatabase(c+".md", c+".db"); err != nil {
+			t.Fatal(err)
+		}
+		sitemapExec(t, c+".db", harvested("https://a.example/"+c, "One "+c, "d", "2026-12-01 10:00:00", "published", "Feed"))
+	}
+	htdocs = "htdocs"
+	os.MkdirAll(htdocs, 0o775)
+	src := "---\ntitle: Home\n---\n[Views](views_items.md)\n\n[Books](books_items.md)\n\n[News](news_items.md)\n"
+	os.WriteFile(filepath.Join(htdocs, "index.md"), []byte(src), 0o664)
+	for i := 0; i < 2; i++ {
+		if err := runIn(t, "generate"); err != nil {
+			t.Fatalf("generate %d: %s", i+1, err)
+		}
+	}
+	return htdocs
+}
+
+// Issue: a collection's page is a stop of the tour but showed no arrows. It
+// now has them, as links to the other collections' HTML pages, in the list
+// file's order; nothing is written into its Markdown.
+func TestACollectionPageHasArrowsFromTheRootListFile(t *testing.T) {
+	htdocs := collectionSite(t, "sequences:\n  - path: index.md\n")
+	for html, want := range map[string][2]string{
+		"views_items.html": {"news_items.html", "books_items.html"},
+		"books_items.html": {"views_items.html", "news_items.html"},
+		"news_items.html":  {"books_items.html", "views_items.html"},
+	} {
+		if got := arrows(t, htdocs, html); got != want {
+			t.Errorf("%s: %v, want %v", html, got, want)
+		}
+	}
+	for _, md := range []string{"views_items.md", "books_items.md", "news_items.md"} {
+		if b := readText(t, filepath.Join(htdocs, md)); strings.Contains(b, "urlPrev") || strings.Contains(b, "urlNext") {
+			t.Errorf("%s carries arrow keys; the outline gives them:\n%s", md, b[:200])
+		}
+	}
+}
+
+// With no sequences, a collection page has no arrows, as before.
+func TestACollectionPageHasNoArrowsWithoutSequences(t *testing.T) {
+	htdocs := collectionSite(t, "")
+	for _, html := range []string{"views_items.html", "books_items.html", "news_items.html"} {
+		if got := arrows(t, htdocs, html); got != [2]string{"", ""} {
+			t.Errorf("%s: %v", html, got)
+		}
+	}
+}

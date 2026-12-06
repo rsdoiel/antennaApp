@@ -634,8 +634,9 @@ func (gen *Generator) WriteHTML(out io.Writer, db *sql.DB, cfgName string, colle
 	// Create the outer elements of a page.
 	fmt.Fprintf(out, "<!doctype html>\n<html lang=%q>\n", gen.Lang)
 	defer fmt.Fprintln(out, "</html>")
-	// Setup the metadata in the head element
-	gen.writeHeadElement(out, "", nil)
+	// Setup the metadata in the head element; an aggregate page has no front
+	// matter, so a map holds only the previous and next pages, when it has any.
+	gen.writeHeadElement(out, "", gen.pageNav)
 	// Setup body element
 	fmt.Fprintln(out, "<body>")
 	defer fmt.Fprintln(out, "</body>")
@@ -727,6 +728,10 @@ func (gen *Generator) WriteHTML(out io.Writer, db *sql.DB, cfgName string, colle
 	}
 	if err := rows.Err(); err != nil {
 		return err
+	}
+	// Previous and next, after the items and inside main, as on a page.
+	if nav := pageNavHTML(gen.pageNav); nav != "" {
+		fmt.Fprintf(out, "    %s\n", indentText(nav, 4))
 	}
 	fmt.Fprintln(out, "  </main>")
 	if gen.BottomContent != "" {

@@ -54,6 +54,10 @@ type Generator struct {
 	// in its head when the page's own source is not Markdown (DR-0023).
 	MarkdownAlt string `json:"-" yaml:"-"`
 
+	// pageNav holds urlPrev and urlNext for the aggregate page being written,
+	// already rewritten to the addresses of the HTML pages (DR-0042 6).
+	pageNav map[string]interface{}
+
 	// Title if this is set the title will be included
 	// when generating the markdown of saved items
 	Title string `json:"title,omitempty" yaml:"title,omitempty"`
@@ -797,6 +801,7 @@ func (gen *Generator) Generate(eout io.Writer, appName string, cfg *AppConfig, c
 			fmt.Fprintln(&out, "</body>")
 			fmt.Fprintln(&out, "</html>")
 		} else {
+			gen.pageNav = cfg.collectionPageNav(collection, eout)
 			if err := gen.WriteHTML(&out, db, appName, collection); err != nil {
 				if !isPartial(err) {
 					return err
