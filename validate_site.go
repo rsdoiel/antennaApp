@@ -100,7 +100,7 @@ func (v *validator) checkTOC(htdocs string) {
 			}
 		}
 	}
-	data, state, _, err := v.cfg.buildTOC(warnf)
+	data, _, state, _, err := v.cfg.buildTOC(warnf)
 	if err != nil {
 		return
 	}

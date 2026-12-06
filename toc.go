@@ -69,6 +69,12 @@ type tocEntry struct {
  *     first (BonBon's arrows read the lines downward), grouped by year then month, each listed only when its Markdown is
  *     published in htdocs.
  *
+ * A directory entry in sequences (antennaApp DR-0042) takes the documents under
+ * its folder out of those groups and writes them, in its order, to the folder's
+ * own outline, <htdocs>/FOLDER/.well-known/toc.opml. The root outline lists an
+ * include for it after the groups (a shallower folder before a deeper one), so
+ * BonBon loops the arrows inside the folder.
+ *
  * Addresses are absolute, made from base_url, which is required: without one
  * a warning is written and no file is. With nothing to list no file is written
  * and a stale one is removed. The file is written with writeStable, so it is
@@ -89,7 +95,7 @@ func (cfg *AppConfig) GenerateTOC(eout io.Writer) error {
 	warnf := func(format string, args ...any) {
 		fmt.Fprintf(eout, "warning: toc.opml: "+format+"\n", args...)
 	}
-	data, state, tallyErr, err := cfg.buildTOC(warnf)
+	data, folders, state, tallyErr, err := cfg.buildTOC(warnf)
 	if err != nil {
 		return err
 	}
@@ -113,6 +119,21 @@ func (cfg *AppConfig) GenerateTOC(eout io.Writer) error {
 	if _, err := writeStable(tocPath, data, 0o666, tocStamps...); err != nil {
 		return err
 	}
+	// Each directory loop's own outline (DR-0042 1), in a stable order.
+	names := make([]string, 0, len(folders))
+	for name := range folders {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		p := filepath.Join(htdocs, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o775); err != nil {
+			return asCreate(err)
+		}
+		if _, err := writeStable(p, folders[name], 0o666, tocStamps...); err != nil {
+			return err
+		}
+	}
 	return tallyErr
 }
 
@@ -135,17 +156,19 @@ const (
  *
  * Returns:
  *   []byte   — the file, with its XML declaration, when the state is tocBuilt
+ *   map[string][]byte — the outline of each directory loop (DR-0042), by its
+ *              path relative to htdocs; nil when there is none
  *   tocState — whether there is a file to write
  *   error    — the failures of reading rows, to be returned after the file is written
  *   error    — a failure to build the document
  *
  * Example:
- *   data, state, tallyErr, err := cfg.buildTOC(func(string, ...any) {})
+ *   data, folders, state, tallyErr, err := cfg.buildTOC(func(string, ...any) {})
  */
-func (cfg *AppConfig) buildTOC(warnf func(string, ...any)) ([]byte, tocState, error, error) {
+func (cfg *AppConfig) buildTOC(warnf func(string, ...any)) ([]byte, map[string][]byte, tocState, error, error) {
 	if strings.TrimSpace(cfg.BaseURL) == "" {
 		warnf("no base_url in the configuration, so no table of contents is written")
-		return nil, tocNoBase, nil, nil
+		return nil, nil, tocNoBase, nil, nil
 	}
 	htdocs := cfg.Htdocs
 	if htdocs == "" {
@@ -158,10 +181,14 @@ func (cfg *AppConfig) buildTOC(warnf func(string, ...any)) ([]byte, tocState, er
 
 	if len(pages)+len(collections)+len(posts)+len(cfg.Subsites) == 0 {
 		warnf("nothing to list (no published pages, collection items pages or posts), so no table of contents is written")
-		return nil, tocNothing, tally.err("table of contents"), nil
+		return nil, nil, tocNothing, tally.err("table of contents"), nil
 	}
 
 	base := strings.TrimRight(cfg.BaseURL, "/")
+	// The documents a directory entry of sequences claims leave the root's
+	// groups for that folder's own outline (DR-0042 1, 2).
+	loops, rest := cfg.claimLoops(htdocs, [][]tocEntry{pages, collections, posts})
+	pages, collections, posts = rest[0], rest[1], rest[2]
 	o := opml.New()
 	o.Head.Title = tocTitle(base)
 	o.Head.Modified = rssDate(clock())
@@ -175,6 +202,20 @@ func (cfg *AppConfig) buildTOC(warnf func(string, ...any)) ([]byte, tocState, er
 	if len(posts) > 0 {
 		o.Body.Outline = append(o.Body.Outline, tocPostsGroup(base, posts))
 	}
+	// Directory loops: one include each, shallow before deep, then the
+	// sub-sites. BonBon reads includes only as direct children of the body.
+	var folders map[string][]byte
+	for _, l := range loops {
+		o.Body.Outline = append(o.Body.Outline, loopInclude(base, l))
+		data, err := loopOutline(base, l)
+		if err != nil {
+			return nil, nil, tocBuilt, nil, err
+		}
+		if folders == nil {
+			folders = map[string][]byte{}
+		}
+		folders[l.outlinePath()] = data
+	}
 	// Sub-sites: one include outline each, after the groups, in the order
 	// listed (DR-0015 3). Nothing is fetched.
 	for _, sub := range cfg.Subsites {
@@ -183,9 +224,9 @@ func (cfg *AppConfig) buildTOC(warnf func(string, ...any)) ([]byte, tocState, er
 	}
 	src, err := xml.MarshalIndent(o, "", "\t")
 	if err != nil {
-		return nil, tocBuilt, nil, fmt.Errorf("toc.opml: %w", err)
+		return nil, nil, tocBuilt, nil, fmt.Errorf("toc.opml: %w", err)
 	}
-	return []byte(xml.Header + string(src) + "\n"), tocBuilt, tally.err("table of contents"), nil
+	return []byte(xml.Header + string(src) + "\n"), folders, tocBuilt, tally.err("table of contents"), nil
 }
 
 // tocTitle is the host and path of the site's base address, as Dave Winer's
